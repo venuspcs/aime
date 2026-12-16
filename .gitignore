@@ -1,0 +1,46 @@
+# AIME
+
+# Editor and OS clutter
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
+*.code-workspace
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.paircode
+id_rsa
+id_ed25519
+
+# Language toolchains
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+
+# Build stamp written by flatpak/build.sh or CI
+BUILD
+
+# Flatpak build output. Published files belong on GitHub Releases, not in git.
+flatpak/repo/
+flatpak/build-dir*/
+.flatpak-builder/
+*.flatpak
+SHA256SUMS
+*.sha256
+build-dir/
+repo/
+
+# Debian package build leftovers
+*.deb
+*.buildinfo
+*.changes

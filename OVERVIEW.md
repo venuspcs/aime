@@ -1,0 +1,33 @@
+# AIME overview
+
+AIME (say "Amy") is free, offline AI for your own computer. She chats, writes and runs code, searches your offline library, shows offline maps, makes images, and links your computers so they share models and jobs. She uses local models, needs no account, and keeps your data on your machines.
+
+- **Current version:** AIME 3.0.0 (December 14, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi).
+- **What she can do and how to install:** [README.md](README.md)
+- **What changed in each version:** [CHANGELOG.md](CHANGELOG.md)
+- **What comes next, including Windows in January 2027 and AIME 4.0:** [ROADMAP.md](ROADMAP.md)
+- **Security:** [SECURITY.md](SECURITY.md)
+- **Home page:** <https://www.veteranprepper.org/p/aime-offline-ai-agent.html>
+
+## Principles
+
+- **Offline first.** AIME runs on this computer, with local models, without a cloud account.
+- **No root, ever.** AIME does not run as root and does not keep your password. If a step needs an administrator, your own desktop asks, and you approve or deny it.
+- **Nothing is downloaded without a yes.** Models, voice files, libraries and tools wait until you agree.
+- **Data stays local.** Chats, memory notes, jobs and models stay on your computers.
+
+## Versions
+
+| Version | Released | Summary |
+| --- | --- | --- |
+| 3.0.0 | Dec 14, 2026 | Library with full ZIM browsing, offline maps, local images, bots and Team, linked computers on x86_64 and ARM64 |
+| 2.0.3 | Dec 12, 2026 | First public AIME 2.0: coding jobs from chat, AIME checks her own work, peer model handoff |
+| 1.2.0 | Dec 8, 2026 | Security hardening release |
+| 1.0.0 to 1.0.10 | Dec 1 to Dec 5, 2026 | First full release and 1.0 updates |
+| 0.1.0 Beta 1 | Nov 29, 2026 | First public test build, with optional voice |
+
+Earlier releases were published in the [Cyberdeck OS repository](https://github.com/venuspcs/cyberdeck-os/releases). Older notes are kept in [docs/history](docs/history/).
+
+## Support AIME
+
+AIME is free and stays free. [Sponsor AIME on GitHub](https://github.com/sponsors/venuspcs).

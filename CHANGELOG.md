@@ -1,0 +1,145 @@
+# AIME changelog
+
+AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cyberdeck-os), where every release up to 3.0.0 was published with an `aime-v*` tag. From 3.0.0 on, AIME has her own repository here.
+
+This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
+
+## 3.0.0 (2026-12-14)
+
+AIME 3.0. Offline AI for your own Linux computers: local chat and coding, a Library with full ZIM browsing, linked computers on x86_64 and ARM64, offline maps, local images, bots and Team. Flatpaks: `AIME-3.0.0-x86_64.flatpak` and `AIME-3.0.0-aarch64.flatpak`.
+
+#### Library and ZIMs
+- Search music, videos, ebooks, notes and ZIM encyclopedias in one Library tab.
+- Open a whole ZIM in your browser from a small offline server on this computer.
+- Download new ZIMs from the Kiwix catalog when you want them.
+
+#### Linked computers (x86_64 and ARM64)
+- Pair AIME on more than one machine, including Raspberry Pi.
+- Peers share models and can hand jobs to the peer that fits best.
+- Flatpaks for both CPUs; About > Updates picks the Flatpak that matches this CPU.
+
+#### Maps, images, bots and Team
+- Cut a region from an offline world map and view it in AIME.
+- Make images with a local Stable Diffusion engine you download in the app (x86_64).
+- Starter bots for everyday tasks.
+- A Team that plans a job, works the steps, and reviews the answer on your own models.
+
+#### Models
+- No model is bundled. Install what fits from Local AI (Ollama library and Hugging Face GGUFs).
+
+## Development builds between 2.0.3 and 3.0.0 (2026-12-12 to 2026-12-14)
+
+Versions 2.5.0 through 2.9.7 were private test builds and were never published. Their work shipped together in 3.0.0.
+
+- **2.5.0:** Offline Library tab (media, ebooks, ZIMs, notes, maps), fast-drive planning for big models, role-based peers ready for ARM64, status-bar Donate.
+- **2.6.0 / 2.6.1:** bundled llama.cpp engine with the Vulkan backend (NVIDIA, AMD and Intel GPUs) that reads the GGUF files Ollama already downloaded, built-in player and EPUB reader, ZIM reader, meaning search, research with cited sources.
+- **2.7.0 / 2.7.1:** role-based job dispatch between peers, Kiwix ZIM downloads, engine picker and Hugging Face GGUF downloads, web research, PDF reader.
+- **2.8.0 to 2.8.3:** first-run choice of where files are saved, Hugging Face file picker, Hardware tab (boards, live GPU, drive speed), LAN web chat with a PIN, Project Gutenberg ebooks, ZIM updates, MOBI reader, themes applied everywhere, Create New Bot.
+- **2.8.4:** live progress and Cancel for every bot, the Team (planner, workers, reviewer), Ask AIME launcher.
+- **2.8.5 to 2.8.7:** in-app add-on downloads (size, progress, cancel), ZIM full-text search, offline maps, local images, a browser helper that asks before each step; SHA-256 checks for every add-on download; CUDA engine option for NVIDIA on x86_64; GPS check.
+- **2.8.8 to 2.8.9:** longer timeouts for slow CPU models in bot and Team chat, smaller-only model fallback, friendly machine name, map viewer fixes.
+- **2.9.0:** Local AI Tools can load the Test Suite tools source.
+- **2.9.6 / 2.9.7:** a whole ZIM opens in place, and each file is listed once; 2.9.7 opens whole ZIMs in your full web browser from a small offline server on this computer only.
+
+## 2.0.3 (2026-12-12)
+
+AIME 2.0.3. The first public AIME 2.0 release. AIME can now run coding jobs straight from chat, checks its own work before it calls a job done, and links computers so they share models. All 1.x users can update.
+
+#### Coding jobs from chat
+- Ask for an app or a script in chat and AIME starts a coding job that writes real files in the project folder.
+- Reply to a job and the reply continues that job on the coding model, instead of starting over.
+- The project folder path is given to the agent at the top of every job, so files land where you expect.
+- AIME refuses "TASK COMPLETE" when no file was written, and asks the model to try once more.
+- Multi-agent tools are off. One agent works on one job at a time.
+- A job that makes no progress for 5 minutes, or hits the same error twice, stops with a clear message instead of hanging.
+
+#### AIME checks its own work
+- A job is not marked done until AIME has seen the program run without errors.
+- Hardcoded results, placeholder text such as YOUR_API_KEY, and config files that their program cannot parse are flagged. The model gets one round to fix them; if the problems remain, the job fails and says why.
+- Models of 4B or less get a warning that results may be shallow.
+
+#### Models and memory
+- A model already loaded in Ollama is never refused by the memory guard in the middle of a job.
+- When the last model in a job fails, AIME really runs a fallback: the same model on a paired computer, or a smaller model that fits this one.
+- NVIDIA GPUs are detected without nvidia-smi.
+- qwen3:14b is preferred for coding when it fits.
+- Hugging Face and Flathub search fixed. Local AI has a tool search box.
+
+#### Linked computers and desktop
+- Paired computers hand a model request to the peer that has the model, instead of failing with 403.
+- Chat streams can run for up to 15 minutes.
+- A Bots tab replaces the X tab. Theme presets and a new sidebar order.
+- AIME opens to About the first time after an update, with a Donations box.
+- Empty placeholder folders left in AIME-Projects by older versions are removed on start. Folders with anything in them are never touched.
+
+2.0.0, 2.0.1 and 2.0.2 were private builds that led to 2.0.3.
+
+## 1.2.0 (2026-12-08)
+
+Security hardening release: fixes 5 privately reported security issues in the local API, approval dialog, agent sandbox, voice/JARVIS inputs and peer link. Thanks to Nathan ([nathan-v](https://github.com/nathan-v)) for responsible disclosure. All users should update.
+
+1.2.0 still pairs with 1.0.x peers. Upgrade both when you can.
+
+## 1.0.10 (2026-12-05)
+
+- About > Download and install now runs Flatpak on the host, so the update works from inside the AIME Flatpak. This fixes the `flatpak not found` error from 1.0.9. After a successful install or rollback, AIME tells you to restart.
+- Ticking Check 3rd Party Sources immediately searches the MCP Registry and Flathub in the background and refreshes the Tools table, with a status line and a Search button.
+
+## 1.0.9 (2026-12-05)
+
+- Chat on Auto uses a small model that does not hide a long thinking step, and it stays loaded. "do it", "please do", and "go ahead" start a job that is waiting.
+- Peer checks run in the background, so the window stays usable. A missed check keeps a peer for 30 seconds. Repeated failed handshakes block that computer for 10 minutes.
+- Add peer checks the address before it saves, and each saved peer shows Connected, Not answering, Code mismatch, or Locked out.
+- Local AI shows Installed Models, the model database, Installed Tools, then Tools. Installed models are hidden from the database unless Show installed is on. Column widths can be dragged and are remembered.
+- Check 3rd Party Sources is off until you tick it.
+- Voicebox, Chatterbox and Piper install only when their files are really on disk.
+
+## 1.0.8 (2026-12-05)
+
+- Pairing accepts a code typed on both machines. Ticking LAN access with no code generates one and shows it. The peer port listens once that code is set, and only an added address is allowed to use it.
+- After an upgrade, a leftover AIME that still holds port 8765 is stopped, and the new service is started.
+- JARVIS Mode starts on. A computer where it was turned off stays off.
+- HTTP errors in the window show the server's message.
+
+## 1.0.7.1 (draft, never published)
+
+- After an upgrade, AIME stops the older copy still holding ports 8765 and 8766, then starts the new service. This fix shipped in 1.0.8.
+
+## 1.0.7 (2026-12-04, published as a pre-release for testers)
+
+- Each Local AI list has its own drag handle, and the height is saved.
+- Model search runs again when the query, size, category, or fits-this-machine setting changes.
+- Saved Memory notes are added to every chat.
+- Times use this computer's time zone.
+- Home can rebuild an app or a website from a spec, a file, or a screenshot.
+- About has Check now and a schedule: Manual, Daily, Weekly, Monthly, or Never. Download starts after you confirm, the sha256 or Flatpak signature is checked, and the previous bundle is kept.
+
+## 1.0.6 (test build, not published)
+
+Custom themes, multi-select model downloads with a total size, models that do not fit hidden, and chat, memory and jobs kept across an upgrade. Its work shipped in 1.0.7.
+
+## 1.0.5 (test only, not published)
+
+Fixes from 1.0.4, a security pass on the API token, session and jobs API, and the first model database for the Ollama library and Hugging Face GGUFs.
+
+## 1.0.3 and 1.0.4 (not published)
+
+Committed between 1.0.2 and the test builds. 1.0.3 restored chat by sending the window's session token with every message. 1.0.4 made tool requests become jobs and kept a failed job's log. No release notes were written for them.
+
+## 1.0.2 (2026-12-01)
+
+- Fixes the talk key on Debian and Cyberdeck OS. The Flatpak asks the host shell where `qdbus6` is, then runs that program.
+
+## 1.0.1 (2026-12-01)
+
+- Fixes the talk key on KDE Plasma. Inside the Flatpak, AIME uses the computer's own `qdbus6`.
+
+## 1.0.0 (2026-12-01)
+
+The first full release. It runs on your own computer. Gap: the published notes do not list what changed since the beta.
+
+## 0.1.0 Beta 1 (2026-11-29, pre-release, for testing only)
+
+- First public test build. An offline AI coding agent with free local models through Ollama.
+- Optional voice assistant (JARVIS Mode): say "Amy" or press the talk key, and she answers out loud.
+- x86_64 only, tested on KDE Plasma 6 (Wayland).
