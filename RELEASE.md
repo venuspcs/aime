@@ -25,7 +25,7 @@ flatpak install --user AIME-3.0.2-x86_64.flatpak   # or AIME-3.0.2-aarch64.flatp
 flatpak run io.github.venuspcs.AIME
 ```
 
-Or use **About > Check for updates** inside AIME 2.0.3 or newer.
+Coming from 3.0.0 or older, install 3.0.2 once with the commands above. From 3.0.2 on, **About > Check for updates** finds new releases in this repository.
 
 ## New in 3.0.2
 

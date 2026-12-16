@@ -98,7 +98,7 @@ f931a6f42814d0f0c6f8c0d89ecc4304a39634d27e23549375bd9b9cb9cfc300  AIME-3.0.2-x86
 10ca83b60ac89779c1235eba636b4a77d40857e360ec857b87a452cdd8ed2be3  AIME-3.0.2-aarch64.flatpak
 ```
 
-Upgrading from an older AIME keeps your chat, memory, jobs and settings. On 2.0.3 or newer, use **About > Check for updates**. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
+Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.0.2 on, use **About > Check for updates**; on 3.0.0 or older, install 3.0.2 once with the steps above. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
 
 Older versions: [all releases](https://github.com/venuspcs/aime/releases). AIME 2.x and earlier are on the [cyberdeck-os releases page](https://github.com/venuspcs/cyberdeck-os/releases).
 

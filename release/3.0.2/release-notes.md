@@ -25,7 +25,7 @@ Type a fact AIME should always know, press **Remember this**, done. Settings als
 Meko mode is **off by default**. Turn it on with your own free [Meko](https://mekodata.ai) API key to share memory, knowledge and chat history across all your AIMEs. Your key stays in its own private file on your computer and is never logged or shared with linked machines. If the connection drops, AIME keeps working and catches up later. Leave Meko off and AIME stays 100% offline, exactly like before.
 
 ### Also in this release
-- Updates now come from AIME's own repository, [github.com/venuspcs/aime](https://github.com/venuspcs/aime). **About > Check for updates** finds 3.0.2 on AIME 2.0.3 or newer.
+- Updates now come from AIME's own repository, [github.com/venuspcs/aime](https://github.com/venuspcs/aime). From 3.0.2 on, **About > Check for updates** finds every new release here.
 - Everything from 3.0: local chat and coding jobs, the Library with full ZIM browsing, offline maps, local images, bots and a Team, and linked computers on x86_64 and ARM64.
 
 ## Downloads
@@ -49,7 +49,7 @@ Meko mode is **off by default**. Turn it on with your own free [Meko](https://me
 
 Chat, memory notes, jobs and settings stay on this computer.
 
-- In the app: **About > Check for updates**, then confirm. AIME picks the Flatpak for this CPU.
+- Coming from 3.0.0 or older: install 3.0.2 once with the steps above (the older updater looks in the old Cyberdeck OS repository). From 3.0.2 on, **About > Check for updates** does it for you.
 - Or from a terminal: `sha256sum -c --ignore-missing SHA256SUMS`, then `flatpak install --user AIME-3.0.2-<your-arch>.flatpak`.
 
 Upgrade every linked computer when you can.
