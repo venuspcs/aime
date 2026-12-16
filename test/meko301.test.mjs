@@ -53,7 +53,7 @@ await mk.afterChat({ session: 's', input: 'q', output: 'a' }); ok(calls.length =
 cfg.meko.enabled = true
 const ctx = await mk.beforeChat({ session: 'chat:1', title: 't', text: 'what watch?' })
 ok(ctx.block.includes('Pixel Watch') && ctx.saved === 9600, 'on: context_search feeds the prompt and reports tokens saved')
-ok(calls.every(c => c.auth === 'Bearer ' + FAKE && /^AIME\/3\.0\.1/.test(c.ua)), 'Bearer key and AIME User-Agent on every call')
+ok(calls.every(c => c.auth === 'Bearer ' + FAKE && /^AIME\/3\.0\.\d/.test(c.ua)), 'Bearer key and AIME User-Agent on every call')
 ok(calls.some(c => c.j.params?.name === 'datapack_create' && c.j.params.arguments.name === 'AIME'), 'the AIME datapack is created when missing')
 calls.length = 0
 await mk.afterChat({ session: 'chat:1', title: 't', input: 'what watch?', output: 'A Pixel Watch 4.', model: 'ollama/qwen3:4b', reasoning: 'Router picked qwen3:4b: short chat.', plan: ['Searched Meko', 'Answered'], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } })

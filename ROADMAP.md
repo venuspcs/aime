@@ -10,7 +10,8 @@ AIME is built in public, so anyone can pitch in. If you want to help, open an is
 
 Small updates on top of 3.0.0, with each one tested before it ships.
 
-- **3.0.1 (testing now): Meko mode.** An optional, off-by-default switch that gives all your AIMEs one shared memory, knowledge base and decision-trace history through [Meko](https://mekodata.ai).
+- **3.0.2 (testing now): Meko recall.** "Remember ..." in chat saves to Meko, saved facts come back in every chat, and a New chat button.
+- **3.0.1: Meko mode.** An optional, off-by-default switch that gives all your AIMEs one shared memory, knowledge base and decision-trace history through [Meko](https://mekodata.ai).
 
 - Keep every part of AIME working well on x86_64 and ARM64, including Raspberry Pi.
 - Better model picking, so AIME suggests what fits your computer.

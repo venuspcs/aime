@@ -21,7 +21,7 @@ ns = {}; exec(compile(src.split('def pron(t):')[0].split('\ndef _words')[1].join
 assert ns['is_echo']('hi this is my voice', [(time.time(), 'Hi, this is my voice.')]) and not ns['is_echo']('what time is it', [(time.time(), 'Hi, this is my voice.')])
 cfg = open(os.path.join(HERE, '..', 'desktop', 'jarvis', 'cfg.py')).read(); assert "'wake': False" in cfg and "'pushToTalk': True" in cfg and "'bargeIn': False" in cfg
 rt = open(os.path.join(HERE, '..', 'desktop', 'jarvis', 'runtime.py')).read(); assert 'play_only=True' in rt and "('hardware', 'HARDWARE')" in rt
-g = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert "'bots', 'hardware', 'jobs'" in g and 'Version 3.0.1' in g
+g = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert "'bots', 'hardware', 'jobs'" in g and 'Version 3.0.2' in g
 la = open(os.path.join(HERE, '..', 'desktop', 'local_ai', 'page.py')).read(); assert 'Download FAILED' in la and 'see files' in la and 'pick_hf_file' in la
 from local_ai import hfpick; d = hfpick.HfPickDialog(None, lambda *a, **k: {}, lambda fn, cb=None: None, 'a/b', print)
 d.show_files({'files': [{'file': 'M-IQ4_XS.gguf', 'sizeBytes': 15e9, 'quant': 'IQ4_XS', 'fit': False, 'why': 'needs 18 GB'}], 'mmproj': 1}, None)

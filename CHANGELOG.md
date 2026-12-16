@@ -4,6 +4,21 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.0.2 (test build, 2026-12-16)
+
+**AIME now remembers what you tell her, and actually uses it.** Say "Remember my truck is a white 2021 Ford F150" and she saves it and tells you so. Ask "what truck do I have" in any chat, on any of your machines, and the answer comes straight back.
+
+#### Meko mode
+- **"Remember ..." just works.** Chat lines like "Remember ...", "Note that ..." and "My X is ..." are saved as a memory (Meko `memory_add` plus this computer's memory notes). AIME answers "Saved to Meko", or "Saved on this computer" when Meko is off or offline.
+- **Remember box in Settings.** Type a fact, press **Remember this**. A note explains that normal chats save to Meko automatically.
+- **Stronger recall.** Each reply now searches Meko memories and past chats with a wider net, and tries an even wider search when the first one finds nothing. Memories come first.
+- **Facts, not noise.** What Meko finds goes in right before your question as "Known facts about the user (from Meko)", with clear instructions to use them. Old "I don't know" replies are stripped out, and with Meko on the system prompt no longer tells the model it knows nothing.
+- **The switch applies at once.** Turning Meko mode on or off saves immediately, with no extra Save click.
+- **See what happened.** Settings shows the last Meko search: how much was found and how much was used. The decision trace records the same, plus any error.
+
+#### Chat
+- **New chat** button next to Clear. Clear wipes the screen but keeps the conversation going. New chat starts a fresh one, and the old one stays saved.
+
 ## 3.0.1 (test build, 2026-12-16)
 
 **Meko mode is here: AIME gets a shared memory that follows her everywhere.** Flip one switch in Settings, paste your own [Meko](https://mekodata.ai) API key, and every AIME you own can draw on the same memory, the same knowledge base and the same history of past chats. It is off by default. Leave it off and AIME is exactly as offline as before: no call goes out at all.

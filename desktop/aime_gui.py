@@ -84,9 +84,9 @@ class ChatStream(QThread):
     thought = pyqtSignal(str)
     finished_ok = pyqtSignal(str)
 
-    def __init__(self, model, text, voice=False, history=None):
+    def __init__(self, model, text, voice=False, history=None, chat_id=''):
         super().__init__()
-        self.model, self.text, self.voice = model, text, voice
+        self.model, self.text, self.voice, self.chat_id = model, text, voice, chat_id
         self.history = history or []
         self.shown_model = ''
         self.saw_content = False
@@ -99,7 +99,7 @@ class ChatStream(QThread):
             messages = list(self.history)
             if not messages or messages[-1].get('role') != 'user' or messages[-1].get('content') != self.text:
                 messages.append({'role': 'user', 'content': self.text})
-            body = json.dumps({'model': self.model, 'stream': True, 'messages': messages, **({'aime_voice': True} if self.voice else {})}).encode()
+            body = json.dumps({'model': self.model, 'stream': True, 'messages': messages, **({'aime_voice': True} if self.voice else {}), **({'aime_chat_id': self.chat_id} if self.chat_id else {})}).encode()
             req = urllib.request.Request(API + '/v1/chat/completions', data=body, headers=api_headers())
             with urllib.request.urlopen(req, timeout=120) as r:
                 for raw in r:
@@ -316,6 +316,11 @@ def write_cfg(c):
     os.chmod(CONFIG, 0o600)
 
 
+def new_chat_id():
+    import uuid
+    return uuid.uuid4().hex
+
+
 def load_state():
     try:
         from userdata import migrate_legacy
@@ -447,6 +452,7 @@ class Main(QMainWindow):
         self._work_seen = False
         self.shown_root = set(); self.root_open = False; self.render_pending = False; self.busy_poll = False; self.root_waiting = {}; self.reattached = False
         self.state = load_state(); self.turns = [t for t in self.state.get('turns', []) if isinstance(t, dict) and 'text' in t][-60:]
+        self.chat_id = str(self.state.get('chatId') or '') or new_chat_id()   # 3.0.2: Clear keeps the chat, New chat starts another
         self.tabs = QTabWidget(); self.setCentralWidget(self.tabs)
         self.tray = None; self.jv = None
         self._pending_tabs = {}
@@ -547,7 +553,8 @@ class Main(QMainWindow):
         top.addWidget(QLabel('Project')); self.c_proj = QComboBox(); self.c_proj.setMinimumWidth(160); top.addWidget(self.c_proj)
         top.addWidget(QLabel('Model')); self.c_model = QComboBox(); self.c_model.setMinimumWidth(280); top.addWidget(self.c_model)
         self.c_newproj = QPushButton('New project…'); top.addWidget(self.c_newproj); top.addStretch(1)
-        self.c_clear = QPushButton('Clear'); top.addWidget(self.c_clear); v.addLayout(top)
+        self.c_newchat = QPushButton('New chat'); self.c_newchat.setToolTip('Start a new conversation. The last one stays saved (and in Meko when Meko mode is on).'); top.addWidget(self.c_newchat)
+        self.c_clear = QPushButton('Clear'); self.c_clear.setToolTip('Clear the screen. This conversation continues.'); top.addWidget(self.c_clear); v.addLayout(top)
         self.banner = QPushButton(); self.banner.setVisible(False); self.banner.setStyleSheet('QPushButton { background: #5a3b00; color: #ffd27a; padding: 6px; border: 1px solid #b07400; }'); self.banner.clicked.connect(self.review_root); v.addWidget(self.banner)
         self.talk_banner = QLabel('Press Esc to stop her talking'); self.talk_banner.setVisible(False)
         self.talk_banner.setStyleSheet('QLabel { background: #1a3a4a; color: #d6f3ff; padding: 6px; }'); v.addWidget(self.talk_banner)
@@ -574,7 +581,8 @@ class Main(QMainWindow):
         self.tabs.addTab(w, 'Chat')
         self.b_send.clicked.connect(lambda: self.send(self.inp.toPlainText().strip(), True))
         self.inp.installEventFilter(self)
-        self.c_clear.clicked.connect(lambda: (self.turns.clear(), self.render()))
+        self.c_clear.clicked.connect(lambda: (self.turns.clear(), self.render(), self.save()))
+        self.c_newchat.clicked.connect(self.new_chat)
         self.b_go.clicked.connect(self.send_go)
         self.b_dl.clicked.connect(lambda: self.send(f'download {self.p_which.currentIndex() + 1}'))
         self.b_ex.clicked.connect(self.do_exclude)
@@ -590,6 +598,10 @@ class Main(QMainWindow):
 
     def project(self): return self.c_proj.currentText() or 'scratch'
 
+    def new_chat(self):
+        self.chat_id = new_chat_id(); self.turns.clear(); self.render(); self.save()
+        self.statusBar().showMessage('New chat started. The last chat stays saved' + (' in Meko.' if getattr(self, 'mk_on', None) is not None and self.mk_on.isChecked() else '.'), 6000)
+
     def send(self, text, from_input=False, show_user=True, voice=False):
         if not text: return
         if from_input: self.inp.clear()
@@ -599,7 +611,7 @@ class Main(QMainWindow):
             self.turns.append(self._turn('user', text))
         history = [{'role': t['role'], 'content': t['text']} for t in self.turns if t.get('text', '').strip() and t.get('role') in ('user', 'assistant')]
         turn = self._turn('assistant', ''); self.turns.append(turn)
-        s = ChatStream(f'aime-agent/{self.project()}', text, voice, history); self.streams.append(s)
+        s = ChatStream(f'aime-agent/{self.project()}', text, voice, history, self.chat_id); self.streams.append(s)
         if self.jv: self.jv.feed_user(text, voice) if show_user else self.jv.new_turn(voice)
         def on_delta(d):
             if d and '⏳ still working' in d:
@@ -697,7 +709,7 @@ class Main(QMainWindow):
 
     def save(self):
         keep = [{'role': t['role'], 'text': t['text'][-20000:], **({'at': t['at']} if t.get('at') else {})} for t in self.turns[-60:]]
-        save_state({'turns': keep, 'tab': self.cur_page(), 'project': self.project()})
+        save_state({'turns': keep, 'tab': self.cur_page(), 'project': self.project(), 'chatId': getattr(self, 'chat_id', '')})
 
     def closeEvent(self, ev):
         if self.jv: self.jv.stop_talking()                     # closing the window always silences AIME
@@ -1277,7 +1289,7 @@ class Main(QMainWindow):
             logo = QLabel(); logo.setPixmap(QPixmap(icon)); logo.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(logo)
         title = QLabel('AIME'); title.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(title)
         build = local_build()
-        ver = QLabel('Version 3.0.1' + (f'  ({build})' if build else ''))
+        ver = QLabel('Version 3.0.2' + (f'  ({build})' if build else ''))
         ver.setAlignment(Qt.AlignmentFlag.AlignCenter); ver.setWordWrap(True); v.addWidget(ver)
         # 2.0.3: Donations, near the top and hard to miss. 2.5.0: bigger, and it flashes at launch.
         don = QLabel('<div style="font-size:18pt"><b>❤ Keep AIME free: please donate ❤</b></div>'
@@ -1311,7 +1323,7 @@ class Main(QMainWindow):
         self.about_hw.setWordWrap(True)
         v.addWidget(self.about_hw)
         from update_ui import UpdatePanel
-        self.update_panel = UpdatePanel('3.0.1', w)
+        self.update_panel = UpdatePanel('3.0.2', w)
         v.addWidget(self.update_panel)
         v.addStretch(1)
         self.tabs.addTab(w, 'About')
@@ -1415,6 +1427,7 @@ class Main(QMainWindow):
         g = QGroupBox('Meko shared memory (optional, off by default)')
         mv = QVBoxLayout(g)
         self.mk_on = QCheckBox('Turn on Meko mode: sync chats, memory notes, coding jobs and decision traces to my Meko datapack')
+        self.mk_on.toggled.connect(self.meko_toggled)
         mv.addWidget(self.mk_on)
         about = QLabel('Off = AIME stays 100% offline and nothing leaves this computer. On = before each chat reply AIME runs one Meko context search '
                        '(memories, knowledge base, past chats) and adds what it finds to the prompt. After each reply it saves the turn, '
@@ -1431,6 +1444,13 @@ class Main(QMainWindow):
         for text, fn in (('Save Meko settings', self.meko_save), ('Test connection', self.meko_test), ('Send waiting items', self.meko_flush), ('Add a document to Meko knowledge…', self.meko_upload), ('Forget key', self.meko_forget)):
             b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
         row.addStretch(1); mv.addLayout(row)
+        rem = QHBoxLayout()
+        self.mk_fact = QLineEdit(); self.mk_fact.setPlaceholderText('Something AIME should always know, e.g. My truck is a white 2021 Ford F150')
+        self.mk_fact.returnPressed.connect(self.meko_remember)
+        b = QPushButton('Remember this'); b.clicked.connect(self.meko_remember)
+        rem.addWidget(self.mk_fact, 1); rem.addWidget(b); mv.addLayout(rem)
+        auto = QLabel('With Meko mode on, normal chats save to Meko automatically. You can also type "Remember ..." in chat.')
+        auto.setWordWrap(True); mv.addWidget(auto)
         self.mk_status = QLabel('Meko mode is off.'); self.mk_status.setWordWrap(True); mv.addWidget(self.mk_status)
         QTimer.singleShot(1500, self.meko_refresh)
         return g
@@ -1447,6 +1467,10 @@ class Main(QMainWindow):
             if st.get('lastError'): bits.append('Last problem: ' + str(st.get('lastError'))[:200])
             if st.get('queued'): bits.append('%s items are waiting to be sent.' % st.get('queued'))
             if st.get('quota'): bits.append('The Meko Free plan limit was reached; AIME keeps working offline.')
+            ls = st.get('lastSearch') or {}
+            if ls:
+                raw = ls.get('raw') or {}
+                bits.append('Last search "%s": found %s memories, %s past chats, %s documents; used %s%s%s.' % (str(ls.get('query') or '')[:40], raw.get('memory', 0), raw.get('conversation', 0), raw.get('knowledge', 0), ls.get('used', 0), ' (wide search)' if ls.get('wide') else '', ('; problem: ' + str(ls.get('error'))[:120]) if ls.get('error') else ''))
         if hasattr(self, 'mk_on'):
             self.mk_on.blockSignals(True); self.mk_on.setChecked(bool(on)); self.mk_on.blockSignals(False)
             if not self.mk_pack.text().strip(): self.mk_pack.setText(str(st.get('datapack') or 'AIME'))
@@ -1458,6 +1482,27 @@ class Main(QMainWindow):
             msg = str(e)
             if 'mko_' in msg: msg = 'request failed'
             return {'error': msg[:300] or 'The AIME service is not answering.'}
+
+    def meko_toggled(self, on):
+        # 3.0.2: the switch saves and applies at once
+        body = {'enabled': bool(on), 'datapack': self.mk_pack.text().strip() or 'AIME'}
+        key = self.mk_key.text().strip()
+        if key: body['key'] = key
+        st = self.meko_call('POST', '/api/meko', body)
+        self.mk_key.clear()
+        extra = ''
+        if isinstance(st, dict) and not st.get('error'):
+            extra = 'Meko mode is on and saved.' if on else 'Meko mode is off and saved. Nothing leaves this computer.'
+            if on and not st.get('hasKey'): extra = 'Paste your Meko API key above, then press Save Meko settings.'
+        self.meko_show(st, extra)
+
+    def meko_remember(self):
+        t = self.mk_fact.text().strip()
+        if not t: return
+        r = self.meko_call('POST', '/api/meko/remember', {'text': t}, timeout=30)
+        if isinstance(r, dict) and r.get('reply'):
+            self.mk_fact.clear(); self.meko_show(r.get('status') or {}, r['reply'])
+        else: self.meko_show(r)
 
     def meko_refresh(self):
         self.meko_show(self.meko_call('GET', '/api/meko'))

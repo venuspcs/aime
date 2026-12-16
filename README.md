@@ -50,12 +50,13 @@ Cut a region out of an offline world map and view it right inside AIME. Make ima
 ### Bots and a Team
 The Bots tab gives you ready-made helpers for everyday tasks, and you can shape them to fit how you work. The Team plans a job, works the steps, and reviews the answer before it reaches you, all on your own models.
 
-### Meko mode: one shared memory for all your AIMEs (new in 3.0.1, optional)
+### Meko mode: one shared memory for all your AIMEs (new in 3.0.1, sharper recall in 3.0.2, optional)
 Turn on **Settings > Meko shared memory**, paste your own [Meko](https://mekodata.ai) API key, and AIME plugs into a shared context layer:
 
 - **Context in:** before each chat reply, one Meko search across your memories, knowledge base and past chats feeds the best matches to your local model.
 - **Decision traces out:** every reply is saved with why the router picked that model, what context it found and the token count. Coding jobs save their plan, report and changed files.
 - **Memory everywhere:** memory notes you save become Meko memories, so every machine that shares the datapack knows them.
+- **Remember anything:** type "Remember my truck is a white 2021 Ford F150" and she saves it and says so. Ask "what truck do I have" later, in any chat, on any of your machines.
 - **Offline-safe:** no connection, no problem. Writes wait on your computer and go out later, and chat keeps working locally.
 
 It is **off by default**. Off means no call leaves your computer. Your key is stored in its own file with mode 600, never logged and never shared with linked computers.
