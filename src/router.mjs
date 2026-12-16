@@ -97,6 +97,7 @@ export class Router {
         const j = await r.json(); const c = j.choices?.[0]
         const clean = opts.scrub(c?.message?.content || '').text
         const content = (opts.prefix ? opts.prefix + '\n\n' : '') + clean
+        if (opts.onDone) { try { opts.onDone({ content: clean, usage: j.usage || null }) } catch { /* a hook never breaks a reply */ } }
         if (body.stream) {
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' })
           res.write(`data: ${JSON.stringify({ object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason: null }] })}\n\n`)

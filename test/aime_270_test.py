@@ -16,5 +16,5 @@ d.show_rows({'dir': '/h/AIME-Library', 'results': [{'title': 'Medicine', 'sizeBy
 assert d.t.rowCount() == 1 and '2 GB' in d.t.item(0, 1).text()
 assert L.human(1536) == '2 KB'
 lp = open(os.path.join(HERE, '..', 'desktop', 'librarypage.py')).read(); assert 'Pick Optane folder' in lp and 'Get libraries' in lp and 'PdfDialog' in lp
-src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert 'Version 3.0.0' in src
+src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert 'Version 3.0.1' in src
 print('aime_270_test ok')

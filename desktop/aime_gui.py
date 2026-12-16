@@ -1277,7 +1277,7 @@ class Main(QMainWindow):
             logo = QLabel(); logo.setPixmap(QPixmap(icon)); logo.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(logo)
         title = QLabel('AIME'); title.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(title)
         build = local_build()
-        ver = QLabel('Version 3.0.0' + (f'  ({build})' if build else ''))
+        ver = QLabel('Version 3.0.1' + (f'  ({build})' if build else ''))
         ver.setAlignment(Qt.AlignmentFlag.AlignCenter); ver.setWordWrap(True); v.addWidget(ver)
         # 2.0.3: Donations, near the top and hard to miss. 2.5.0: bigger, and it flashes at launch.
         don = QLabel('<div style="font-size:18pt"><b>❤ Keep AIME free: please donate ❤</b></div>'
@@ -1311,7 +1311,7 @@ class Main(QMainWindow):
         self.about_hw.setWordWrap(True)
         v.addWidget(self.about_hw)
         from update_ui import UpdatePanel
-        self.update_panel = UpdatePanel('3.0.0', w)
+        self.update_panel = UpdatePanel('3.0.1', w)
         v.addWidget(self.update_panel)
         v.addStretch(1)
         self.tabs.addTab(w, 'About')
@@ -1333,6 +1333,7 @@ class Main(QMainWindow):
         self.s_lan.toggled.connect(self.lan_toggled)
         hint = QLabel('Off until you turn it on. The window and the API stay on 127.0.0.1. The peer port is TCP 8766, and discovery is UDP 8767, local network only. If the other machine cannot see this one, allow those in the firewall. Do not open them to the internet. Both machines must enter the same pairing code and add each other.')
         hint.setWordWrap(True); lv.addWidget(self.s_lan); lv.addWidget(hint); v.addWidget(wrap_box(lan))
+        v.addWidget(wrap_box(self.build_meko_box()))
         row = QHBoxLayout()
         for text, fn in (('Save && restart service', self.save_settings), ('Start service', lambda: self.svc('start')), ('Restart service', lambda: self.svc('restart')), ('View log', self.show_log), ('Check dependencies', self.check_deps)):
             b = QPushButton(text.replace('&&', '&')); b.clicked.connect(fn); row.addWidget(b)
@@ -1408,6 +1409,89 @@ class Main(QMainWindow):
         sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         w.setMinimumWidth(0)
         self.tabs.addTab(sc, 'Settings'); self.load_settings()
+
+    # ---- 3.0.1 Meko mode (optional, off by default)
+    def build_meko_box(self):
+        g = QGroupBox('Meko shared memory (optional, off by default)')
+        mv = QVBoxLayout(g)
+        self.mk_on = QCheckBox('Turn on Meko mode: sync chats, memory notes, coding jobs and decision traces to my Meko datapack')
+        mv.addWidget(self.mk_on)
+        about = QLabel('Off = AIME stays 100% offline and nothing leaves this computer. On = before each chat reply AIME runs one Meko context search '
+                       '(memories, knowledge base, past chats) and adds what it finds to the prompt. After each reply it saves the turn, '
+                       'why the router picked that model, and the token counts. Saved memory notes become Meko memories. Finished coding jobs '
+                       'save their report and changed files as artifacts. No connection? Writes wait on this computer and are sent later. '
+                       'Get a free key at mekodata.ai.')
+        about.setWordWrap(True); mv.addWidget(about)
+        f = QFormLayout()
+        self.mk_key = QLineEdit(); self.mk_key.setEchoMode(QLineEdit.EchoMode.Password)
+        self.mk_key.setPlaceholderText('Paste your Meko API key (mko_...). Stored on this computer only, file mode 600.')
+        self.mk_pack = QLineEdit(); self.mk_pack.setPlaceholderText('AIME')
+        f.addRow('Meko API key', self.mk_key); f.addRow('Datapack name', self.mk_pack); mv.addLayout(f)
+        row = QHBoxLayout()
+        for text, fn in (('Save Meko settings', self.meko_save), ('Test connection', self.meko_test), ('Send waiting items', self.meko_flush), ('Add a document to Meko knowledge…', self.meko_upload), ('Forget key', self.meko_forget)):
+            b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
+        row.addStretch(1); mv.addLayout(row)
+        self.mk_status = QLabel('Meko mode is off.'); self.mk_status.setWordWrap(True); mv.addWidget(self.mk_status)
+        QTimer.singleShot(1500, self.meko_refresh)
+        return g
+
+    def meko_show(self, st, extra=''):
+        if not isinstance(st, dict):
+            self.mk_status.setText(extra or 'The AIME service is not answering. Start it, then try again.'); return
+        if st.get('error'):
+            self.mk_status.setText('Meko: ' + str(st.get('error'))[:300]); return
+        on = st.get('enabled'); key = st.get('hasKey')
+        bits = ['Meko mode is ' + ('ON' if on else 'off') + '.', 'Key saved.' if key else 'No key saved yet.', 'Datapack: ' + str(st.get('datapack') or 'AIME') + '.']
+        if on and key:
+            if st.get('ok') is True: bits.append('Connected. %s calls, %s context searches, %s items saved, about %s tokens saved by shared context.' % (st.get('calls', 0), st.get('reads', 0), st.get('writes', 0), st.get('tokensSaved', 0)))
+            if st.get('lastError'): bits.append('Last problem: ' + str(st.get('lastError'))[:200])
+            if st.get('queued'): bits.append('%s items are waiting to be sent.' % st.get('queued'))
+            if st.get('quota'): bits.append('The Meko Free plan limit was reached; AIME keeps working offline.')
+        if hasattr(self, 'mk_on'):
+            self.mk_on.blockSignals(True); self.mk_on.setChecked(bool(on)); self.mk_on.blockSignals(False)
+            if not self.mk_pack.text().strip(): self.mk_pack.setText(str(st.get('datapack') or 'AIME'))
+        self.mk_status.setText(' '.join(bits) + ((' ' + extra) if extra else ''))
+
+    def meko_call(self, method, path, body=None, timeout=8):
+        try: return http(method, path, body, timeout=timeout)
+        except Exception as e:
+            msg = str(e)
+            if 'mko_' in msg: msg = 'request failed'
+            return {'error': msg[:300] or 'The AIME service is not answering.'}
+
+    def meko_refresh(self):
+        self.meko_show(self.meko_call('GET', '/api/meko'))
+
+    def meko_save(self):
+        body = {'enabled': bool(self.mk_on.isChecked()), 'datapack': self.mk_pack.text().strip() or 'AIME'}
+        key = self.mk_key.text().strip()
+        if key: body['key'] = key
+        st = self.meko_call('POST', '/api/meko', body)
+        self.mk_key.clear()
+        self.meko_show(st, 'Saved.' if isinstance(st, dict) and not st.get('error') else '')
+
+    def meko_test(self):
+        self.mk_status.setText('Testing the Meko connection…'); QApplication.processEvents()
+        r = self.meko_call('POST', '/api/meko/test', {}, timeout=40)
+        if isinstance(r, dict) and r.get('ok'):
+            self.meko_show(r.get('status') or {}, 'Test passed: datapack "%s" is ready.' % r.get('datapack', 'AIME'))
+        else: self.meko_show(r)
+
+    def meko_flush(self):
+        r = self.meko_call('POST', '/api/meko/flush', {}, timeout=60)
+        if isinstance(r, dict) and 'sent' in r: self.meko_show(r.get('status') or {}, 'Sent %s waiting items.' % (r.get('sent') or 0))
+        else: self.meko_show(r)
+
+    def meko_upload(self):
+        fn, _ = QFileDialog.getOpenFileName(self, 'Add a document to Meko knowledge', os.path.expanduser('~'), 'Documents (*.pdf *.txt *.md *.json *.csv *.xml *.html *.htm)')
+        if not fn: return
+        r = self.meko_call('POST', '/api/meko/upload', {'file': fn}, timeout=120)
+        if isinstance(r, dict) and r.get('name'): self.meko_show(self.meko_call('GET', '/api/meko'), 'Uploaded %s. Meko indexes it in the background; it shows up in searches in a few minutes.' % r['name'])
+        else: self.meko_show(r)
+
+    def meko_forget(self):
+        st = self.meko_call('POST', '/api/meko', {'forgetKey': True, 'enabled': False})
+        self.meko_show(st, 'Key deleted from this computer. Meko mode is off.')
 
     def load_settings(self):
         try: c = read_cfg()

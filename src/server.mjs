@@ -28,9 +28,13 @@ import * as LIB from './library.mjs'; import * as FS from './faststore.mjs'; imp
 import { socketPath, pairingSecretPath } from './apitoken.mjs'
 import * as A28 from './aime28.mjs'; import * as ADD from './addons.mjs'; import * as EX from './extras.mjs'; import * as F6 from './features286.mjs'
 import * as SL from './seclab.mjs'; import * as KW from './kiwixsrv.mjs'
+import { createMeko, saveKey as mekoSaveKey, clearKey as mekoClearKey, sessionFor as mekoSession } from './meko.mjs'   // 3.0.1: optional Meko mode, off by default
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const cfg = loadGlobal()
+// 3.0.1: Meko mode. Does nothing until the user turns it on in Settings and saves their own key.
+const MEKO = createMeko({ cfg, nodeName: cfg.nodeName, log: console })
+setInterval(() => { MEKO.flush().catch(() => {}) }, 5 * 60 * 1000).unref?.()
 // 2.8.0: the folders the person picked on first run (projects, library, downloads). Nothing is made in the home folder by default.
 let savedPaths = A28.readyPaths(A28.loadPaths(DATA_DIR))
 function applyPaths() {
@@ -245,7 +249,7 @@ function hardwarePublic() {
 function cachedTps() {
   try { return Number(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'bench.json'), 'utf8')).tokensPerSec) || 0 } catch { return 0 }
 }
-const selfInfo = async () => ({ ...M.memInfo(), swap: M.swapInfo(), reclaimGB: +(await M.loadedModels(ollamaBase())).reduce((a, m) => a + m.sizeGB, 0).toFixed(1), name: cfg.nodeName, version: '3.0.0', remoteJobs: cfg.peer?.remoteJobs === true, build: buildId(), defaultProvider: 'ollama', platform: process.platform, ...ROLES.archInfo(), roles: ROLES.nodeRoles(cfg, { vramGB: M.memInfo().vramTotalGB || 0 }),
+const selfInfo = async () => ({ ...M.memInfo(), swap: M.swapInfo(), reclaimGB: +(await M.loadedModels(ollamaBase())).reduce((a, m) => a + m.sizeGB, 0).toFixed(1), name: cfg.nodeName, version: '3.0.1', remoteJobs: cfg.peer?.remoteJobs === true, build: buildId(), defaultProvider: 'ollama', platform: process.platform, ...ROLES.archInfo(), roles: ROLES.nodeRoles(cfg, { vramGB: M.memInfo().vramTotalGB || 0 }),
   cpuThreads: os.cpus().length, tokensPerSec: cachedTps(), hardware: hardwarePublic(),
   models: (await router.localModels()).filter(m => !m.provider.startsWith('peer:')), busy: running(), load: +loadAvg().toFixed(2) })
 
@@ -287,7 +291,22 @@ function failJob(job, text) {
   emit(job, { type: 'error', text: job.result })
   writeJobLog(job)
   saveJob(job)
+  mekoJob(job)
   return job
+}
+// 3.0.1: with Meko mode on, a finished job sends its decision trace (route + plan lines), its report and up to 5 changed files.
+function mekoJob(job) {
+  if (!MEKO.enabled()) return
+  try {
+    let dir = ''; try { dir = projectDir(job.project) } catch { dir = '' }
+    const files = realFileChanges(job).slice(0, 5).map(([f]) => {
+      const p = path.isAbsolute(f) ? f : path.join(dir, f)
+      try { const st = fs.statSync(p); return st.size <= 256 * 1024 ? { name: f, b64: fs.readFileSync(p).toString('base64') } : { name: f } } catch { return { name: f } }
+    })
+    const decisions = (job.events || []).filter(e => (e.type === 'route' || e.type === 'plan') && e.text).map(e => String(e.text).replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 8)
+    const model = job.model?.model ? (job.model.provider ? job.model.provider + '/' : '') + job.model.model : ''
+    MEKO.recordJob({ id: job.id, project: job.project, task: job.task, status: job.status, model, result: job.result, decisions, files }).catch(() => {})
+  } catch { /* Meko never breaks a job */ }
 }
 
 
@@ -829,6 +848,7 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
       }
       job.status = 'done'; job.complete = best.complete; markEnded(job); job.result = summaryWithSteps(best.result, job.doneSteps)
       writeJobLog(job)
+      mekoJob(job)
     } else failJob(job, job.result || 'The job failed before it recorded a result.')
     } catch (e) {
       if (job.status !== 'cancelled') failJob(job, e.message || String(e))
@@ -1195,6 +1215,17 @@ async function agentCompletion(b, res) {
     const libBlock = RS.wantsResearch(task) ? await (async () => { const q = RS.researchQuestion(task); const src = await researchSources(q); return RS.buildPrompt(q, src).system })() : await libraryContextFor(task)   // 2.5.0 library, 2.6.0 /research
     const chatOpts = { keepAlive: '15m', think: false }
     if (!proj.auto && M.profile({ model: m.model }).caps.reason) delete chatOpts.think
+    // 3.0.1 Meko mode: shared context in, then the turn + why this model + token counts out. Off = no network call at all.
+    let mekoBlock = '', mekoDone
+    if (!voice && MEKO.enabled()) {
+      const session = mekoSession(name, history), title = task.replace(/\s+/g, ' ').slice(0, 80)
+      MEKO.syncNotes(notes).catch(() => {})
+      const mk = await MEKO.beforeChat({ session, title, text: task })
+      mekoBlock = mk?.block || ''
+      const why = proj.auto ? String(prefix || '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 900) : 'Project override: this project always uses ' + m.provider + '/' + m.model + '.'
+      const got = mk?.offline ? 'Meko was unreachable, so the answer used local memory notes only' : 'Searched Meko shared context: ' + (Object.entries(mk?.counts || {}).map(([k, v]) => v + ' ' + k).join(', ') || 'nothing relevant') + (mk?.saved ? ' (about ' + mk.saved + ' tokens saved)' : '')
+      mekoDone = ({ content, usage }) => { MEKO.afterChat({ session, title, input: task, output: content, model: m.provider + '/' + m.model, reasoning: why || ('Answered with ' + m.model + '.'), plan: [got, libBlock ? 'Added Library or research sources from this computer' : 'No Library sources on this computer matched', 'Answered with ' + m.model + ' on ' + (cfg.nodeName || 'this machine')], usage, meta: { node: cfg.nodeName, project: name, matchQuality: mk?.quality || '' } }).catch(() => {}) }
+    }
     if (voice) {
       try { return await router.proxyChat({ ...rest, model: `${m.provider}/${m.model}`, messages: [{ role: 'system', content: withLibrary(withMemory(voiceSystem(), notes), libBlock) }, ...history.slice(-6)], tools: undefined }, res, chatOpts) }
       catch (e) {
@@ -1204,7 +1235,7 @@ async function agentCompletion(b, res) {
       }
     }
     const shown = chatPrefix(prefix)
-    return router.proxyChat({ ...rest, model: `${m.provider}/${m.model}`, messages: [{ role: 'system', content: withLibrary(withMemory(CHAT_SYSTEM, notes), libBlock) }, ...history], tools: undefined }, res, { ...chatOpts, scrub: scrubFakeClaims, ...(shown ? { prefix: '*' + shown.replace(/\n/g, '*  \n*') + '*' } : {}) })
+    return router.proxyChat({ ...rest, model: `${m.provider}/${m.model}`, messages: [{ role: 'system', content: withLibrary(withLibrary(withMemory(CHAT_SYSTEM, notes), libBlock), mekoBlock) }, ...history], tools: undefined }, res, { ...chatOpts, scrub: scrubFakeClaims, onDone: mekoDone, ...(shown ? { prefix: '*' + shown.replace(/\n/g, '*  \n*') + '*' } : {}) })
   }
   let job
   if (sm) {                                            // reattach to a running or finished job
@@ -1298,7 +1329,7 @@ async function handle(req, res, surface) {
       res.writeHead(200, headers)
       return res.end(fs.readFileSync(path.join(HERE, '..', 'gui', 'index.html')))
     }
-    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: '3.0.0' })
+    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: '3.0.1' })
     if (surface === 'peer' && p === '/api/peer/team-work' && req.method === 'POST') { const b = await body(req); let c = await botCandidates(); if (!c.length) c = await botCandidates(true); if (!c.length) return send(res, 409, { error: 'no model installed' })
       try { const t = await ollamaChat(c, Array.isArray(b.messages) ? b.messages.slice(0, 12).map(m => ({ role: String(m.role || 'user').slice(0, 12), content: String(m.content || '').slice(0, 24000) })) : [], TEAM_STEP_MS - 30000); return send(res, 200, { text: t, model: lastChatModel, node: cfg.nodeName }) } catch (e) { return send(res, 502, { error: e.message }) } }
     if (p === '/api/peer/info') {
@@ -1721,6 +1752,7 @@ async function handle(req, res, surface) {
       return send(res, 200, { ok: decide(j, v) })
     }
     const m = p.match(/^\/api\/jobs\/([\w-]+)$/); if (m) { const j = jobs.get(m[1]); if (!j) return send(res, 404, { error: 'no such job' }); const { subs, proc, _decide, files, ...pub } = j; return send(res, 200, { ...pub, files: files ? [...files] : [] }) }
+    if (surface === 'local' && p.startsWith('/api/meko')) return mekoRoute(p, req, res)
     if (surface === 'local' && p === '/api/peers/setup' && req.method === 'GET') return send(res, 200, peerSetupView())
     if (surface === 'local' && p === '/api/peers/setup' && req.method === 'POST') {
       try { applyPeerSetup(await body(req)) } catch (e) { return send(res, 400, { error: e.message }) }
@@ -1801,6 +1833,33 @@ function peerSetupView() {
     ...book,
     hint: 'The window stays on 127.0.0.1. LAN access is off until you turn it on here and on the other machine. Both sides enter the same pairing code and add each other. Nothing connects before that. Allow TCP 8766 and UDP 8767 from the local network only. Do not open them to the internet.'
   }
+}
+// 3.0.1 Meko mode settings. The key goes to its own 0600 file and is never echoed back.
+async function mekoRoute(p, req, res) {
+  try {
+    if (p === '/api/meko' && req.method === 'GET') return send(res, 200, MEKO.status())
+    if (p === '/api/meko' && req.method === 'POST') {
+      const b = await body(req)
+      if (b.forgetKey === true) mekoClearKey()
+      if (typeof b.key === 'string' && b.key.trim()) mekoSaveKey(b.key)
+      const m = { ...(cfg.meko || {}) }
+      if (typeof b.enabled === 'boolean') m.enabled = b.enabled
+      if (typeof b.datapack === 'string') m.datapack = b.datapack.trim().slice(0, 80) || 'AIME'
+      cfg.meko = m
+      const file = path.join(CONFIG_DIR, 'config.json')
+      let cur = {}
+      try { cur = JSON.parse(fs.readFileSync(file, 'utf8')); if (!cur || typeof cur !== 'object' || Array.isArray(cur)) cur = {} } catch { cur = {} }
+      cur.meko = { enabled: m.enabled === true, datapack: m.datapack || 'AIME' }
+      fs.mkdirSync(CONFIG_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify(cur, null, 2), { mode: 0o600 })
+      return send(res, 200, MEKO.status())
+    }
+    if (!MEKO.enabled()) return send(res, 409, { error: 'Meko mode is off. Turn it on in Settings and save your Meko API key first.' })
+    if (p === '/api/meko/test' && req.method === 'POST') return send(res, 200, { ...(await MEKO.test()), status: MEKO.status() })
+    if (p === '/api/meko/flush' && req.method === 'POST') return send(res, 200, { sent: await MEKO.flush(), status: MEKO.status() })
+    if (p === '/api/meko/search' && req.method === 'POST') { const b = await body(req); const q = String(b.q || '').trim(); if (!q) return send(res, 400, { error: 'q required' }); const src = ['auto', 'memory', 'knowledge_base', 'conversation'].includes(b.source) ? b.source : 'auto'; return send(res, 200, await MEKO.search(q, src)) }
+    if (p === '/api/meko/upload' && req.method === 'POST') { const b = await body(req); const f = path.resolve(String(b.file || '')); if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 400, { error: 'file not found' }); return send(res, 200, await MEKO.uploadDocument(f)) }
+    return send(res, 404, { error: 'not found' })
+  } catch (e) { return send(res, 400, { error: String(e?.message || e).replace(/mko_[A-Za-z0-9_-]+/g, 'mko_***').slice(0, 300) }) }
 }
 function writePeerConfig() {
   const file = path.join(CONFIG_DIR, 'config.json')

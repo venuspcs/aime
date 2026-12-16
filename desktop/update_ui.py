@@ -62,17 +62,16 @@ def remote_app_version(name):
     return ''
 
 
+def _get_json(url):
+    req = urllib.request.Request(url, headers={'user-agent': 'AIME-update', 'accept': 'application/vnd.github+json'})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode() or '[]')
+
+
 def fetch_github_releases():
-    req = urllib.request.Request(
-        'https://api.github.com/repos/venuspcs/cyberdeck-os/releases?per_page=30',
-        headers={'user-agent': 'AIME-update', 'accept': 'application/vnd.github+json'},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode() or '[]')
-    except Exception as exc:
-        raise Offline(str(exc)) from exc
-    return data if isinstance(data, list) else []
+    # 3.0.1: github.com/venuspcs/aime first, then the older cyberdeck-os releases
+    from updatecheck import fetch_releases
+    return fetch_releases(_get_json)
 
 
 class UpdatePanel(QWidget):

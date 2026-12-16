@@ -1,7 +1,8 @@
 """Check for a newer AIME build. User-level Flatpak only. No root and no sudo.
 
 A Cyberdeck OS Flatpak remote is used when one is configured. Otherwise the check
-reads this repository's GitHub Releases for aime-v* tags. A download starts
+reads AIME's own GitHub Releases (venuspcs/aime, v* tags) and falls back to the
+older venuspcs/cyberdeck-os releases (aime-v* tags). A download starts
 only after the caller confirms. The previous bundle is kept for rollback.
 """
 from __future__ import annotations
@@ -14,11 +15,14 @@ import urllib.error
 import urllib.request
 
 APP_ID = 'io.github.venuspcs.AIME'
-REPO = 'venuspcs/cyberdeck-os'
+REPO = 'venuspcs/aime'                    # 3.0.1: AIME's own repository
+FALLBACK_REPO = 'venuspcs/cyberdeck-os'    # releases up to 3.0.0 were also published here
 RELEASES_URL = 'https://api.github.com/repos/%s/releases?per_page=30' % REPO
+FALLBACK_RELEASES_URL = 'https://api.github.com/repos/%s/releases?per_page=30' % FALLBACK_REPO
+RELEASE_URLS = (RELEASES_URL, FALLBACK_RELEASES_URL)
 SCHEDULES = ('manual', 'daily', 'weekly', 'monthly', 'never')
 INTERVALS = {'daily': 86400, 'weekly': 7 * 86400, 'monthly': 30 * 86400}
-TAG_RE = re.compile(r'^aime-v(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$')
+TAG_RE = re.compile(r'^(?:aime-)?v(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$')
 VER_RE = re.compile(r'(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?')
 OFFLINE = 'No connection. AIME could not check for an update.'
 
@@ -108,6 +112,32 @@ def image_remote(remotes):
     return None
 
 
+def is_aime_tag(rel):
+    """aime-v* anywhere, or a plain v* tag only when the release lives in AIME's own repo."""
+    tag = str((rel or {}).get('tag_name') or '')
+    if tag.startswith('aime-v'):
+        return True
+    where = ('%s %s' % ((rel or {}).get('html_url') or '', (rel or {}).get('url') or '')).lower()
+    return bool(re.match(r'^v\d', tag)) and ('/venuspcs/aime/' in where or (rel or {}).get('_repo') == REPO)
+
+
+def fetch_releases(fetch_json):
+    """AIME's own releases first; the cyberdeck-os releases when that has none or cannot be reached."""
+    errors = []
+    for url, repo in ((RELEASES_URL, REPO), (FALLBACK_RELEASES_URL, FALLBACK_REPO)):
+        try:
+            data = fetch_json(url)
+        except Exception as exc:
+            errors.append(exc)
+            continue
+        rows = [dict(r, _repo=repo) for r in (data if isinstance(data, list) else []) if isinstance(r, dict)]
+        if newest_release(rows):
+            return rows
+    if errors and len(errors) == len(RELEASE_URLS):
+        raise Offline(str(errors[-1])[:200])
+    return []
+
+
 def newest_release(releases):
     best = None
     best_ver = None
@@ -116,7 +146,7 @@ def newest_release(releases):
             continue
         tag = str(rel.get('tag_name') or '')
         ver = parse_version(tag)
-        if not ver or not tag.startswith('aime-v'):
+        if not ver or not is_aime_tag(rel):
             continue
         if best_ver is None or ver > best_ver:
             best, best_ver = rel, ver

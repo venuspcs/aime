@@ -4,6 +4,26 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.0.1 (test build, 2026-12-16)
+
+**Meko mode is here: AIME gets a shared memory that follows her everywhere.** Flip one switch in Settings, paste your own [Meko](https://mekodata.ai) API key, and every AIME you own can draw on the same memory, the same knowledge base and the same history of past chats. It is off by default. Leave it off and AIME is exactly as offline as before: no call goes out at all.
+
+#### Meko mode (optional, off by default)
+- **Shared context in every chat.** Before each reply AIME runs one Meko `context_search` across your memories, your knowledge base and past conversations, and hands the best matches to the local model.
+- **Every turn saved with its reasons.** Each reply goes to your Meko datapack with a decision trace: why the router picked that model, what context it found, and which steps it took. Token counts are tracked for every answer, and the status line shows how many tokens shared context saved.
+- **Memory notes become Meko memories.** Notes you save in AIME are added to Meko once each, so your other machines and agents know them too.
+- **Coding jobs keep their paper trail.** A finished job saves its plan and model picks as a trace, plus its report and up to five changed files as Meko artifacts.
+- **Add documents to Meko knowledge.** Pick a PDF, TXT, Markdown, JSON, CSV, XML or HTML file (up to 5 MB) and Meko indexes it for search.
+- **Works through outages.** No connection? Writes wait in a small outbox on this computer and are sent when Meko is back. Chat keeps working on local memory notes the whole time.
+- **Your key stays yours.** The key lives in its own file in AIME's config folder with mode 600. It is never written to the config file, never logged, never shown again and never sent to a linked computer. **Forget key** deletes it.
+- AIME uses its own datapack, named `AIME` unless you pick another name in Settings.
+
+#### Updates
+- About > Updates now reads releases from [github.com/venuspcs/aime](https://github.com/venuspcs/aime), and still falls back to the older cyberdeck-os releases.
+
+#### Also
+- Older development-build notes in the app metadata were shortened.
+
 ## 3.0.0 (2026-12-14)
 
 AIME 3.0. Offline AI for your own Linux computers: local chat and coding, a Library with full ZIM browsing, linked computers on x86_64 and ARM64, offline maps, local images, bots and Team. Flatpaks: `AIME-3.0.0-x86_64.flatpak` and `AIME-3.0.0-aarch64.flatpak`.

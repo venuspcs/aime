@@ -31,5 +31,5 @@ assert ('GET', '/api/bots', None) in mn.calls and len(bp.my_bots) == 1 and bp.mi
 dlg = botspage.BotDialog(None, {'id': 'abc123', 'name': 'Garden Helper', 'prompt': 'Be nice', 'web': True, 'model': 'qwen3:8b'}, bp.models)
 v = dlg.value(); assert v['id'] == 'abc123' and v['web'] and v['model'] == 'qwen3:8b' and v['prompt'] == 'Be nice'
 bp.run_mine(bp.my_bots[0], 'tomatoes', botspage.RunView(mn, botspage.QTextBrowser())); c = mn.calls[-1]; assert c[:2] == ('POST', '/api/bots/run') and c[2]['bot'] == 'abc123' and c[2]['input'] == 'tomatoes' and c[2]['runId']
-src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert 'sys.excepthook' in src and 'Version 3.0.0' in src
+src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert 'sys.excepthook' in src and 'Version 3.0.1' in src
 print('aime_281_test ok')

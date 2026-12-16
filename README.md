@@ -26,7 +26,7 @@ Paid AI services add up fast, and they stop working the moment the internet does
 - **No cloud, no subscription.** She uses free local models through [Ollama](https://ollama.com), and can also use her bundled llama.cpp engine. Chats, memory notes, jobs, libraries and models stay on your computers.
 - **Never root.** AIME doesn't run as root and doesn't keep your password. If a step needs an administrator, your own desktop asks and you approve or deny it.
 - **Nothing downloads without a yes.** Models, voice files, ZIM libraries and tools wait until you agree, and every download shows its size first.
-- **Your data stays yours.** Nothing is sent to a cloud service.
+- **Your data stays yours.** Nothing is sent to a cloud service unless you turn on Meko mode yourself.
 
 ## What AIME can do
 
@@ -49,6 +49,16 @@ Cut a region out of an offline world map and view it right inside AIME. Make ima
 
 ### Bots and a Team
 The Bots tab gives you ready-made helpers for everyday tasks, and you can shape them to fit how you work. The Team plans a job, works the steps, and reviews the answer before it reaches you, all on your own models.
+
+### Meko mode: one shared memory for all your AIMEs (new in 3.0.1, optional)
+Turn on **Settings > Meko shared memory**, paste your own [Meko](https://mekodata.ai) API key, and AIME plugs into a shared context layer:
+
+- **Context in:** before each chat reply, one Meko search across your memories, knowledge base and past chats feeds the best matches to your local model.
+- **Decision traces out:** every reply is saved with why the router picked that model, what context it found and the token count. Coding jobs save their plan, report and changed files.
+- **Memory everywhere:** memory notes you save become Meko memories, so every machine that shares the datapack knows them.
+- **Offline-safe:** no connection, no problem. Writes wait on your computer and go out later, and chat keeps working locally.
+
+It is **off by default**. Off means no call leaves your computer. Your key is stored in its own file with mode 600, never logged and never shared with linked computers.
 
 ### She remembers what you tell her
 Save a memory note once and she uses it in every chat. Notes and jobs stay in your own user folder, so they survive an upgrade.
@@ -109,7 +119,7 @@ The script stamps the commit, builds with `flatpak-builder`, and writes `AIME-<v
 
 | Path | What it is |
 | --- | --- |
-| `src/` | The AIME service (Node.js): chat, jobs, models, peers, Library, maps, images, bots and Team |
+| `src/` | The AIME service (Node.js): chat, jobs, models, peers, Library, maps, images, bots, Team and optional Meko mode (`src/meko.mjs`) |
 | `desktop/` | The desktop window (Python, PyQt6) |
 | `gui/` | The web interface served to the window |
 | `flatpak/` | Flatpak manifest, launcher, desktop files and metadata, and `build.sh` |
