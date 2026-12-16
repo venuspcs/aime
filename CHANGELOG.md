@@ -4,7 +4,7 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
-## 3.0.2 (test build, 2026-12-16)
+## 3.0.2 (2026-12-16)
 
 **AIME now remembers what you tell her, and actually uses it.** Say "Remember my truck is a white 2021 Ford F150" and she saves it and tells you so. Ask "what truck do I have" in any chat, on any of your machines, and the answer comes straight back.
 
@@ -19,7 +19,7 @@ This history is taken from the published GitHub releases, the AIME changelog and
 #### Chat
 - **New chat** button next to Clear. Clear wipes the screen but keeps the conversation going. New chat starts a fresh one, and the old one stays saved.
 
-## 3.0.1 (test build, 2026-12-16)
+## 3.0.1 (test build, 2026-12-16, shipped publicly as part of 3.0.2)
 
 **Meko mode is here: AIME gets a shared memory that follows her everywhere.** Flip one switch in Settings, paste your own [Meko](https://mekodata.ai) API key, and every AIME you own can draw on the same memory, the same knowledge base and the same history of past chats. It is off by default. Leave it off and AIME is exactly as offline as before: no call goes out at all.
 
