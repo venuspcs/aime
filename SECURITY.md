@@ -5,7 +5,7 @@
 | Version | Supported |
 | --- | --- |
 | 3.0.x | Yes, the current release |
-| 2.0.3 and earlier | Please update to 3.0.0 |
+| 2.0.3 and earlier | Please update to 3.0.2 |
 
 ## Reporting a vulnerability
 

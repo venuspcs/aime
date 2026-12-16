@@ -4,9 +4,9 @@
 
 Built by a disabled Navy veteran. Free and open source.
 
-**Current version: AIME 3.0.0** (released December 14, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi).
+**Current version: AIME 3.0.2** (released December 16, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi).
 
-[Download AIME 3.0.0](https://github.com/venuspcs/aime/releases/tag/v3.0.0) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Download AIME 3.0.2](https://github.com/venuspcs/aime/releases/tag/v3.0.2) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -78,29 +78,29 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
    ```sh
    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
    ```
-2. Download the file for your CPU from the [AIME 3.0.0 release](https://github.com/venuspcs/aime/releases/tag/v3.0.0), plus `SHA256SUMS`, into the same folder:
-   - `AIME-3.0.0-x86_64.flatpak` for Intel and AMD PCs (about 304 MB)
-   - `AIME-3.0.0-aarch64.flatpak` for ARM64 and Raspberry Pi (about 289 MB)
+2. Download the file for your CPU from the [AIME 3.0.2 release](https://github.com/venuspcs/aime/releases/tag/v3.0.2), plus `SHA256SUMS`, into the same folder:
+   - `AIME-3.0.2-x86_64.flatpak` for Intel and AMD PCs (about 304 MB)
+   - `AIME-3.0.2-aarch64.flatpak` for ARM64 and Raspberry Pi (about 289 MB)
 3. Check the download (it should say `OK` next to your file):
    ```sh
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 4. Install and start it:
    ```sh
-   flatpak install --user AIME-3.0.0-x86_64.flatpak     # or AIME-3.0.0-aarch64.flatpak
+   flatpak install --user AIME-3.0.2-x86_64.flatpak     # or AIME-3.0.2-aarch64.flatpak
    flatpak run io.github.venuspcs.AIME
    ```
 
 Checksums:
 
 ```
-4fe5c5b1d6c956f0a1f6a527325cc2eb6a26839d2d8b3eded97ed09ad9a4e3c0  AIME-3.0.0-x86_64.flatpak
-6b126a053992ef3e2a96be7b669448e18d2efb1aab453157ec78b5e880d08879  AIME-3.0.0-aarch64.flatpak
+f931a6f42814d0f0c6f8c0d89ecc4304a39634d27e23549375bd9b9cb9cfc300  AIME-3.0.2-x86_64.flatpak
+10ca83b60ac89779c1235eba636b4a77d40857e360ec857b87a452cdd8ed2be3  AIME-3.0.2-aarch64.flatpak
 ```
 
 Upgrading from an older AIME keeps your chat, memory, jobs and settings. On 2.0.3 or newer, use **About > Check for updates**. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
 
-Until the first release is published on this repository, the same 3.0.0 files are on the [cyberdeck-os release page](https://github.com/venuspcs/cyberdeck-os/releases/tag/aime-v3.0.0).
+Older versions: [all releases](https://github.com/venuspcs/aime/releases). AIME 2.x and earlier are on the [cyberdeck-os releases page](https://github.com/venuspcs/cyberdeck-os/releases).
 
 ## Windows: coming January 2027
 

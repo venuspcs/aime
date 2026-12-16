@@ -1,0 +1,10 @@
+Target page: https://www.veteranprepper.org/p/aime-offline-ai-agent.html
+Edit: Pages > "AIME - Offline AI Agent" > HTML view > select all > paste aime-offline-ai-agent.html > Update.
+Title (unchanged): AIME - Offline AI Agent
+Permalink (existing, keep): /p/aime-offline-ai-agent.html
+Labels (pages have none; if you add them in post settings): AIME, Offline AI, Local AI, Meko, Linux, Raspberry Pi, Cyberdeck OS, veteranprepper
+Search Description (under 150 chars):
+AIME 3.0.2: free offline AI for Linux and Raspberry Pi. Optional Meko mode gives all your AIMEs one shared memory. Built by a Navy vet.
+SHA-256 shown on the page:
+f931a6f42814d0f0c6f8c0d89ecc4304a39634d27e23549375bd9b9cb9cfc300  AIME-3.0.2-x86_64.flatpak
+10ca83b60ac89779c1235eba636b4a77d40857e360ec857b87a452cdd8ed2be3  AIME-3.0.2-aarch64.flatpak

@@ -1,0 +1,8 @@
+Target post: https://www.veteranprepper.org/2026/11/want-to-run-ai-at-home.html
+Edit: Posts > "How to Run AI @ Home" > HTML view > find the AIME card paragraph that starts
+  <p class="vp-card-desc">AIME is my free offline AI agent for Linux.
+and replace that one <p ...>...</p> with want-to-run-ai-at-home-aime-card.html. Nothing else changes (the card's button already points at the AIME page).
+Labels (existing, keep): AIME, Cyberdeck OS, Offline AI, veteranprepper  (optional add: Meko)
+Permalink (existing, keep): /2026/11/want-to-run-ai-at-home.html
+Search Description (optional update):
+How to run AI at home, offline: local models, Project Nomad, Cyberdeck OS and AIME 3.0.2 with optional shared memory across your computers.

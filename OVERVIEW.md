@@ -2,7 +2,7 @@
 
 AIME (say "Amy") is free, offline AI for your own computer. She chats, writes and runs code, searches your offline library, shows offline maps, makes images, and links your computers so they share models and jobs. She uses local models, needs no account, and keeps your data on your machines.
 
-- **Current version:** AIME 3.0.0 (December 14, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi).
+- **Current version:** AIME 3.0.2 (December 16, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi).
 - **What she can do and how to install:** [README.md](README.md)
 - **What changed in each version:** [CHANGELOG.md](CHANGELOG.md)
 - **What comes next, including Windows in January 2027 and AIME 4.0:** [ROADMAP.md](ROADMAP.md)
@@ -20,6 +20,7 @@ AIME (say "Amy") is free, offline AI for your own computer. She chats, writes an
 
 | Version | Released | Summary |
 | --- | --- | --- |
+| 3.0.2 | Dec 16, 2026 | Optional Meko mode: one shared memory for all your AIMEs. "Remember ..." in chat, recall in any chat, New chat button, instant Meko switch |
 | 3.0.0 | Dec 14, 2026 | Library with full ZIM browsing, offline maps, local images, bots and Team, linked computers on x86_64 and ARM64 |
 | 2.0.3 | Dec 12, 2026 | First public AIME 2.0: coding jobs from chat, AIME checks her own work, peer model handoff |
 | 1.2.0 | Dec 8, 2026 | Security hardening release |

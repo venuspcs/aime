@@ -1,0 +1,432 @@
+<div class="separator" style="clear: both; text-align: center;"><img alt="AIME offline AI agent: chat, voice, local models, memory notes, file search, coding help, peer pairing, no cloud" border="0" data-original-height="720" data-original-width="1280" src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhA_0_a71dtkXs-Au0Wg_GBzEKbTG5E2fXAXC4OHdNRijPsf615sAjcHtzlB4X_nijukJb4-mwCpKizW_cDheF9JmINzkvPSajOEma2R1z-mKu_jZaObGPLkMmmIzqwy0pF0ECtNheedUaGJalolQMSsHJTBl2EdQYyAkH5gyt8AzsS4eVsIhNlAN4jiLHp/s1600-rw/AIME-banner.jpg" style="display: block; margin: 0 auto; width: 100%; height: auto;"/></div>
+<div class="vp-showcase">
+<style type="text/css">
+.vp-showcase { box-sizing: border-box; max-width: 100%; margin: 0 auto; padding: 8px 0 24px; color: #424242; font-family: Roboto, Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.55; text-align: left; }
+.vp-showcase *, .vp-showcase *::before, .vp-showcase *::after { box-sizing: border-box; }
+.vp-showcase a { color: #2196f3; text-decoration: none; }
+.vp-showcase a:hover, .vp-showcase a:focus { text-decoration: underline; }
+.vp-intro { display: flex; gap: 20px; align-items: flex-start; margin: 0 0 28px; }
+.vp-intro img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; flex-shrink: 0; background: #f4f4f4; }
+.vp-intro h1 { margin: 0 0 8px; font-size: 1.65rem; line-height: 1.25; color: #333; font-weight: 700; }
+.vp-intro p { margin: 0 0 10px; }
+.vp-intro p:last-child { margin-bottom: 0; }
+.vp-kicker { margin: 0 0 4px; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: #757575; }
+.vp-section { margin: 0 0 36px; }
+.vp-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid #2196f3; }
+.vp-section-head h2 { margin: 0; font-size: 1.4rem; color: #333; font-weight: 700; }
+.vp-section-head a { font-size: 0.92rem; white-space: nowrap; }
+.vp-lede { margin: 0 0 16px; color: #555; }
+.vp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.vp-card { display: flex; flex-direction: row; align-items: stretch; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.vp-card-media { display: block; position: relative; width: 36%; max-width: 180px; flex-shrink: 0; min-height: 160px; background: #f4f4f4; overflow: hidden; }
+.vp-card-media img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
+.vp-card-media.vp-bot img { object-position: left center; }
+.vp-card-media.vp-cover img { object-position: center center; }
+.vp-card-body { display: flex; flex-direction: column; justify-content: center; flex: 1; padding: 12px 14px 14px; min-width: 0; }
+.vp-card-title { margin: 0 0 6px; font-size: 1.05rem; line-height: 1.3; font-weight: 700; color: #333; }
+.vp-card-title a { color: #333; }
+.vp-card-title a:hover { color: #2196f3; }
+.vp-card-desc { margin: 0 0 10px; font-size: 0.92rem; color: #555; flex: 1; }
+.vp-price { margin: 0 0 10px; font-weight: 700; color: #1565c0; font-size: 1.05rem; }
+.vp-btn { display: inline-block; align-self: flex-start; padding: 8px 14px; border-radius: 4px; background: #2196f3; color: #fff !important; font-weight: 700; font-size: 0.88rem; letter-spacing: 0.01em; text-decoration: none !important; }
+.vp-btn:hover, .vp-btn:focus { background: #1976d2; color: #fff !important; text-decoration: none !important; }
+.vp-btn-amz { background: #ff9800; }
+.vp-btn-amz:hover, .vp-btn-amz:focus { background: #ef6c00; }
+.vp-disclose { margin: 0 0 16px; padding: 10px 12px; background: #f7f7f7; border-left: 4px solid #ff9800; font-size: 0.9rem; color: #555; }
+.vp-notice { margin: 0 0 16px; padding: 10px 12px; background: #f7f7f7; border-left: 4px solid #2196f3; font-size: 0.9rem; color: #555; }
+.vp-cat { margin: 0 0 22px; }
+.vp-cat h3 { margin: 0 0 10px; font-size: 1.15rem; color: #333; }
+.vp-empty { margin: 0; padding: 12px 14px; background: #fafafa; border: 1px dashed #cccccc; border-radius: 6px; color: #707070; font-size: 0.92rem; }
+.vp-support { margin: 8px 0 0; padding-top: 16px; border-top: 1px solid #e0e0e0; font-size: 0.92rem; color: #555; }
+.vp-support h2 { margin: 0 0 8px; font-size: 1.1rem; color: #333; }
+.vp-support p { margin: 0 0 8px; }
+.vp-support p:last-child { margin-bottom: 0; }
+.vp-showcase ul, .vp-showcase ol { margin: 0 0 16px; padding-left: 1.3em; }
+.vp-showcase li { margin: 0 0 6px; }
+.vp-table-wrap { width: 100%; overflow-x: auto; margin: 0 0 16px; }
+.vp-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.vp-table th, .vp-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
+.vp-table th { color: #333; font-weight: 700; background: #fafafa; }
+.vp-links p { margin: 0 0 8px; }
+.vp-links p:last-child { margin-bottom: 0; }
+.vp-showcase pre { overflow-x: auto; margin: 0 0 16px; padding: 10px 12px; background: #f7f7f7; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 0.85rem; line-height: 1.45; white-space: pre-wrap; }
+.vp-showcase pre code { font-size: inherit; }
+@media (max-width: 640px) {
+  .vp-intro { flex-direction: column; align-items: center; text-align: center; }
+  .vp-intro img { width: 140px; height: 140px; }
+  .vp-grid { grid-template-columns: 1fr; }
+  .vp-section-head { flex-direction: column; align-items: flex-start; }
+  .vp-card-media { width: 96px; max-width: 96px; min-height: 128px; height: 128px; align-self: center; margin: 12px 0 12px 10px; border-radius: 6px; }
+}
+
+.vp-dl { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 14px 0 6px; }
+.vp-dl .vp-btn { align-self: auto; padding: 11px 18px; font-size: 0.98rem; }
+.vp-btn-alt { background: #fff; color: #1565c0 !important; border: 2px solid #2196f3; padding: 9px 16px !important; }
+.vp-btn-alt:hover, .vp-btn-alt:focus { background: #e3f2fd; color: #0d47a1 !important; }
+.vp-small { font-size: 0.88rem; color: #666; margin: 0 0 16px; }
+.vp-shot { margin: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.vp-shot a { display: block; background: #0f1418; }
+.vp-shot img { display: block; width: 100%; height: auto; border: 0; }
+.vp-shot figcaption { padding: 12px 14px 14px; font-size: 0.92rem; color: #555; }
+.vp-shot figcaption strong { display: block; margin: 0 0 4px; font-size: 1.05rem; color: #333; }
+.vp-shot-wide { grid-column: 1 / -1; }
+.vp-shot-wide img { max-width: 900px; margin: 0 auto; }
+.vp-shot-narrow img { max-width: 100%; }
+.vp-why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; }
+.vp-why article { background: #fff !important; color: #424242 !important; border: 1px solid #e0e0e0; border-radius: 8px; padding: 14px 16px 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.vp-why h3 { margin: 0 0 6px; font-size: 1.05rem; color: #222 !important; }
+.vp-why p { margin: 0 0 10px; font-size: 0.95rem; color: #444 !important; }
+.vp-whyclose { margin: 0; padding: 12px 16px; background: #f7f7f7 !important; border-left: 4px solid #2196f3; font-size: 1.05rem; font-weight: 700; color: #222 !important; }
+#vp-why .vp-lede { color: #e6edf3 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+@media (max-width: 640px) { .vp-why { grid-template-columns: 1fr; } .vp-dl .vp-btn { width: 100%; text-align: center; } }
+</style>
+
+<style type="text/css">
+/* Zorin-style feature blocks (added for the Cyberdeck OS / AIME rebuild) */
+.vp-feat { margin: 0 0 40px; }
+.vp-feat .vp-lede { font-size: 1.08rem; color: #e6edf3 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+.vp-feat > p, .vp-feat > ul > li { color: #e6edf3; text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+.vp-feat a { color: #4fc3f7; }
+.vp-feat a:hover, .vp-feat a:focus { color: #ff9800; text-decoration: underline; }
+.vp-feat .vp-section-head h2 { color: #ff9800; border: 0; }
+.vp-feat .vp-section-head h2 .vp-sl { color: #00cff0; margin-right: 8px; }
+.vp-feat .vp-section-head { border-bottom: 2px solid #00cff0; }
+.vp-feat .vp-shot { margin: 0 0 16px; }
+.vp-feat ul { margin: 0 0 16px; }
+.vp-grid > .vp-shot:only-child { grid-column: 1 / -1; }
+.vp-hero-cta { margin: 0 0 28px; padding: 16px 18px; background: rgba(8,16,28,0.74) !important; border: 1px solid #00cff0; border-radius: 8px; color: #e6edf3 !important; }
+.vp-hero-cta p { margin: 0 0 8px; color: #e6edf3 !important; }
+.vp-hero-cta a { color: #4fc3f7; }
+.vp-hero-cta a:hover { color: #ff9800; }
+</style>
+<div class="vp-intro">
+  <div>
+    <p class="vp-kicker">@VeteranPrepper</p>
+    <h1>AIME 3.0.2, the offline AI agent</h1>
+    <p>Free AI for your own Linux computers, built by a disabled Navy vet. AIME runs local models on your machine, so your questions, notes and files never leave it, and she keeps working when the internet goes down.</p>
+    <p><strong>New in 3.0.2:</strong> one shared memory for all your AIMEs. Tell her &ldquo;Remember ...&rdquo; once and she knows it in every chat, on every computer you own, with optional Meko mode. Plus everything from 3.0: a Library that opens whole ZIM encyclopedias, offline maps, local image making, bots and a Team, and ARM64 downloads for the Raspberry Pi. She&rsquo;s free and open source, with no account and no subscription.</p>
+    <div class="vp-dl">
+      <a class="vp-btn" href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-x86_64.flatpak" rel="noopener" target="_blank">Download for Intel / AMD (x86_64)</a>
+      <a class="vp-btn" href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-aarch64.flatpak" rel="noopener" target="_blank">Download for ARM64 / Raspberry Pi</a>
+      <a class="vp-btn vp-btn-alt" href="https://github.com/venuspcs/aime/releases/tag/v3.0.2" rel="noopener" target="_blank">AIME 3.0.2 release page</a>
+    </div>
+    <p class="vp-small">Two Flatpaks, one for each kind of CPU. Both install for your user, with no root.</p>
+  </div>
+</div>
+
+<style>
+.post-title.entry-title { display: none; }
+.vp-dlgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; }
+.vp-dlcard { background: #fff !important; color: #424242 !important; border: 1px solid #e0e0e0; border-radius: 8px; padding: 14px 16px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.vp-dlcard h3 { margin: 0 0 6px; font-size: 1.1rem; color: #222 !important; }
+.vp-dlcard p { margin: 0 0 8px; font-size: 0.95rem; color: #444 !important; }
+.vp-dlcard code { word-break: break-all; font-size: 0.8rem; }
+.vp-dlcard .vp-dl { margin-top: 8px; }
+.vp-feat pre { background: #0f1418; color: #e6edf3; padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 0.88rem; }
+.vp-feat ol > li { color: #e6edf3; text-shadow: 0 1px 3px rgba(0,0,0,0.9); margin: 0 0 8px; }
+.vp-feat code { color: #ffcc80; }
+@media (max-width: 640px) { .vp-dlgrid { grid-template-columns: 1fr; } }
+</style>
+
+<p class="vp-notice"><strong>Current version: AIME 3.0.2</strong> (December 16, 2026). New: optional Meko mode, so all your AIMEs share one memory. Say &ldquo;Remember ...&rdquo; in chat, get it back in any chat, a New chat button, and a Meko switch that works the moment you flip it. Still here: chat and coding jobs, a Library with full ZIM browsing, offline maps, local images, bots and Team, and linked computers on x86_64 and ARM64. Release notes and the full changelog are on <a href="https://github.com/venuspcs/aime/releases/tag/v3.0.2" rel="noopener" target="_blank">GitHub</a>.</p>
+
+<div class="vp-hero-cta" id="vp-donate" style="border-color:#ff9800;">
+  <p style="font-size:1.15rem;"><strong>&#10084;&#65039; Help keep AIME free</strong></p>
+  <p>AIME is free, with no ads, no account and no subscription. If she saves you a cloud AI bill, please chip in. Donations go to the veterans sanctuary.</p>
+  <div class="vp-dl">
+    <a class="vp-btn" href="https://github.com/sponsors/venuspcs" rel="noopener" style="background:#ff9800;" target="_blank">Sponsor on GitHub</a>
+    <a class="vp-btn vp-btn-alt" href="https://cash.app/$richardcolbert72" rel="noopener" target="_blank">Cash App</a>
+    <a class="vp-btn vp-btn-alt" href="https://venmo.com/u/Richard-Colbert-17" rel="noopener" target="_blank">Venmo</a>
+    <a class="vp-btn vp-btn-alt" href="https://x.com/VeteranPrepper" rel="noopener" target="_blank">X Money</a>
+  </div>
+  <p class="vp-small" style="color:#e6edf3 !important;">X Money: open @veteranprepper on X, then click the $. The Donations box is also in AIME&rsquo;s About tab.</p>
+</div>
+
+<div class="vp-section vp-feat" id="vp-why">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Why use AIME</h2>
+  </div>
+  <p class="vp-lede">Paid AI services add up fast, and they stop working the moment the internet does. AIME is built for people who want a helper that is free, private and still there when the grid isn&rsquo;t.</p>
+  <div class="vp-why">
+    <article>
+      <h3>No cloud, no subscription</h3>
+      <p>She uses free local models through Ollama. Chats, memory notes, jobs, libraries and models stay on your computers. The one exception is Meko mode, and it stays off unless you turn it on.</p>
+    </article>
+    <article>
+      <h3>Never root</h3>
+      <p>AIME doesn&rsquo;t run as root and doesn&rsquo;t keep your password. If a step needs an administrator, your own desktop asks and you approve or deny it.</p>
+    </article>
+    <article>
+      <h3>Nothing downloads without a yes</h3>
+      <p>Models, voice files, ZIM libraries and local tools wait until you agree, and every download is shown first.</p>
+    </article>
+    <article>
+      <h3>Made for real work</h3>
+      <p>She can chat, speak, remember your notes, run coding jobs, search your library and draw pictures, all on your own hardware.</p>
+    </article>
+  </div>
+  <p class="vp-whyclose">Most AI wants to live in somebody else&rsquo;s data center. AIME lives on your machine.</p>
+</div>
+
+<div class="vp-section vp-feat" id="vp-get-early">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Get AIME 3.0.2 for your computer</h2>
+  </div>
+  <p class="vp-lede">Pick the download that matches your CPU. Full install steps are at the bottom of this page.</p>
+  <div class="vp-dlgrid">
+    <div class="vp-dlcard">
+      <h3>Intel / AMD PCs (x86_64)</h3>
+      <p>Desktops and laptops. Includes local image making.</p>
+      <p><code>AIME-3.0.2-x86_64.flatpak</code><br/>304 MB</p>
+      <div class="vp-dl"><a class="vp-btn" href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-x86_64.flatpak" rel="noopener" target="_blank">Download x86_64</a></div>
+    </div>
+    <div class="vp-dlcard">
+      <h3>ARM64 / Raspberry Pi (aarch64)</h3>
+      <p>Raspberry Pi 5 and other 64-bit ARM Linux computers.</p>
+      <p><code>AIME-3.0.2-aarch64.flatpak</code><br/>289 MB</p>
+      <div class="vp-dl"><a class="vp-btn" href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-aarch64.flatpak" rel="noopener" target="_blank">Download ARM64</a></div>
+    </div>
+  </div>
+  <p>Also grab <a href="https://github.com/venuspcs/aime/releases/download/v3.0.2/SHA256SUMS" rel="noopener" target="_blank">SHA256SUMS</a> so you can check the download.</p>
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-chat">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Talk to her, type to her</h2>
+  </div>
+  <p class="vp-lede">Ask a question in plain words and get an answer from a model running on your own computer.</p>
+  <p>Turn voice on and you can say &ldquo;Amy&rdquo; or press the talk key. She speaks her answers out loud. JARVIS Mode starts on, and you can turn it off in Settings.</p>
+  <p>Chat can pick a model for you on Auto, or you can choose one yourself. Times everywhere use your own computer&rsquo;s time zone.</p>
+  <div class="vp-grid">
+    <figure class="vp-shot"><a href="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-home.jpg" rel="noopener" target="_blank"><img alt="The AIME home screen with a chat box and a project field" loading="lazy" src="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-home.jpg"/></a><figcaption><strong>AIME on my desktop</strong>Chat, start a project, or talk to her.</figcaption></figure>
+    <figure class="vp-shot"><a href="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-chat-answer.jpg" rel="noopener" target="_blank"><img alt="AIME showing a chat answer from a local model" loading="lazy" src="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-chat-answer.jpg"/></a><figcaption><strong>A real answer</strong>A question asked and answered on a local model.</figcaption></figure>
+  </div>
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-models">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Find and run local models</h2>
+  </div>
+  <p class="vp-lede">You don&rsquo;t need to know model names. AIME shows what fits your computer and installs it when you say go.</p>
+  <p>The Local AI page has a model database that searches the Ollama library and Hugging Face GGUF models. It can show only the models that fit this machine. Pick several, see the total size, and confirm once.</p>
+  <p>No model comes bundled, so you choose what lives on your drive. Filter by category, such as code, and uninstall a model you no longer want.</p>
+  <div class="vp-grid">
+    <figure class="vp-shot"><a href="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-models.jpg" rel="noopener" target="_blank"><img alt="The AIME Models screen listing local models installed on this computer" loading="lazy" src="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-models.jpg"/></a><figcaption><strong>Your models, on your machine</strong>The Models screen lists what you have installed.</figcaption></figure>
+    <figure class="vp-shot"><a href="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-model-database.jpg" rel="noopener" target="_blank"><img alt="AIME Local AI page showing the model database search" loading="lazy" src="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-model-database.jpg"/></a><figcaption><strong>The model database</strong>Search, filter by what fits, then download after you confirm.</figcaption></figure>
+  </div>
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-coding">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>A coding helper that stays in its lane</h2>
+  </div>
+  <p class="vp-lede">Ask for an app or a script in chat and AIME starts a coding job that writes real files in your project folder.</p>
+  <p>Her coding agent runs in a sandbox with no network and no access to the rest of the computer. Jobs keep a log you can read, and replying to a job keeps working on the same job.</p>
+  <p>She checks her own work. A job isn&rsquo;t done until AIME has watched the program actually run, and she can rebuild an app or a website from a written spec, a file or a screenshot.</p>
+  <p>If a model fails, she can hand the job to the same model on one of your linked computers, or to a smaller one that fits.</p>
+  <div class="vp-grid">
+    <figure class="vp-shot vp-shot-wide"><a href="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-coding-job.jpg" rel="noopener" target="_blank"><img alt="AIME running a coding job on a project folder" loading="lazy" src="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-coding-job.jpg"/></a><figcaption><strong>A coding job at work</strong>The job log shows each step.</figcaption></figure>
+  </div>
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-library">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Your whole library, offline</h2>
+  </div>
+  <p class="vp-lede">Music, videos, ebooks, notes and ZIM encyclopedias, all searchable from one Library tab.</p>
+  <p>Open a whole ZIM in your browser from a small offline server that runs on your own computer. Read an encyclopedia, a repair manual or a survival library with the internet unplugged.</p>
+  <p>When you want more, download new ZIMs from the Kiwix catalog. Nothing is fetched until you confirm.</p>
+  <!-- SCREENSHOT-OPTIONAL: no Library screenshot is hosted yet. Add one to docs/screenshots (for example aime-library.jpg) and drop a vp-shot figure here. -->
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-maps">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Offline maps and local images</h2>
+  </div>
+  <p class="vp-lede">Take a map and a picture-maker with you when there is no signal.</p>
+  <p>Cut a region out of an offline world map and view it right inside AIME.</p>
+  <p>Make images with a local Stable Diffusion engine. You download the engine in the app when you want it, and the pictures are made on your own computer (x86_64).</p>
+  <!-- SCREENSHOT-OPTIONAL: no maps or image screenshots are hosted yet. Add them to docs/screenshots and drop vp-shot figures here. -->
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-bots">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Bots and a Team</h2>
+  </div>
+  <p class="vp-lede">Starter bots for everyday jobs, plus a Team that works a problem the way a small crew would.</p>
+  <p>The Bots tab gives you ready-made helpers for common tasks, and you can shape them to fit how you work.</p>
+  <p>The Team plans a job, works the steps, and reviews the answer before it reaches you. It all runs on your own models, and a browser helper asks before each step.</p>
+  <!-- SCREENSHOT-OPTIONAL: no Bots or Team screenshot is hosted yet. Add one to docs/screenshots and drop a vp-shot figure here. -->
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-memory">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>She remembers what you tell her</h2>
+  </div>
+  <p class="vp-lede">Save a note once and she uses it in every chat.</p>
+  <p>Memory notes are fed into every conversation. Edit a note and the change shows up. Delete one and it&rsquo;s gone.</p>
+  <p>Notes and jobs stay on your computer, in your own user folder, so they survive an upgrade.</p>
+  <div class="vp-grid">
+    <figure class="vp-shot vp-shot-wide"><a href="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-memory.jpg" rel="noopener" target="_blank"><img alt="AIME Memory tab" loading="lazy" src="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-memory.jpg"/></a><figcaption><strong>Memory notes</strong>Notes you save here go into every chat, and recent questions sit alongside.</figcaption></figure>
+  </div>
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-meko">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>New in 3.0.2: one memory for all your AIMEs</h2>
+  </div>
+  <p class="vp-lede">Tell her once, ask her anywhere. With Meko mode on, the desktop, the laptop and the Raspberry Pi all share the same memory.</p>
+  <p>Type &ldquo;Remember my truck is a white 2021 Ford F150&rdquo; in chat and AIME answers <strong>Saved to Meko</strong>. Days later, in a brand-new chat or on a different computer, ask &ldquo;What truck do I have?&rdquo; and she tells you. Lines like &ldquo;Note that ...&rdquo; and &ldquo;My ... is ...&rdquo; work the same way.</p>
+  <p>Before each reply AIME looks through your saved facts and past chats and puts what she finds right in front of the model, with plain instructions to use it. That works even on small local models like Llama 3.2 3B.</p>
+  <ul>
+    <li><strong>&ldquo;Remember ...&rdquo; in chat.</strong> Saved and confirmed on the spot.</li>
+    <li><strong>Recall in any chat.</strong> New chat or old, this computer or another one.</li>
+    <li><strong>New chat button.</strong> Start fresh with one click. Clear wipes the screen, New chat starts a new conversation, and what you told her is still remembered.</li>
+    <li><strong>Instant Meko switch.</strong> Flip it in Settings and it applies right away, no Save click.</li>
+    <li><strong>Remember box in Settings.</strong> Type a fact AIME should always know and press Remember this. Settings also shows what the last memory search found.</li>
+  </ul>
+  <p>Meko mode is off until you turn it on with your own <a href="https://mekodata.ai" rel="noopener" target="_blank">Meko</a> API key. The key stays in a private file on your computer and is never sent to a linked computer. If the connection drops, AIME keeps working and catches up later. Leave Meko off and AIME stays fully offline, with &ldquo;Remember ...&rdquo; saved to this computer&rsquo;s memory notes.</p>
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-peers">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Link your computers, Intel and ARM together</h2>
+  </div>
+  <p class="vp-lede">Got more than one computer? Pair them and let them work as a team, even when one is a Raspberry Pi.</p>
+  <p>Type the same pairing code on both computers and add each other&rsquo;s address. Only addresses you add can connect, and only on a private network.</p>
+  <p>Once linked, a computer without a model can hand the request to the one that has it. A light laptop or a Pi can lean on the big desktop in the next room. Pairing works across x86_64 and ARM64.</p>
+  <p>It&rsquo;s off until you set it up.</p>
+  <div class="vp-grid">
+    <figure class="vp-shot vp-shot-wide"><a href="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-peers.jpg" rel="noopener" target="_blank"><img alt="AIME Peers tab with two paired computers" loading="lazy" src="https://raw.githubusercontent.com/venuspcs/cyberdeck-os/main/docs/screenshots/aime-peers.jpg"/></a><figcaption><strong>Peers</strong>Paired machines, on your own network.</figcaption></figure>
+  </div>
+</div>
+
+<div class="vp-section vp-feat" id="vp-f-updates">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>Updates you control</h2>
+  </div>
+  <p class="vp-lede">AIME can check for a newer version on a schedule you choose, and nothing installs until you confirm.</p>
+  <p>In About, pick Manual, Daily, Weekly, Monthly or Never. The updater picks the Flatpak that matches your CPU, checks the download, installs it for your user, and keeps the previous version so you can roll back.</p>
+  <p>On AIME 2.0.3 or newer, About, then Check for updates, takes you straight to 3.0.2. On anything older, install 3.0.2 once by hand with the steps below.</p>
+
+</div>
+
+<div class="vp-section vp-feat" id="vp-get">
+  <div class="vp-section-head">
+    <h2><span class="vp-sl">//</span>How to get AIME 3.0.2</h2>
+  </div>
+  <p class="vp-lede">Any Linux computer with Flatpak can run AIME. It takes a few minutes and never needs root.</p>
+  <ol>
+    <li><strong>Set up Flatpak</strong> if you don&rsquo;t have it yet, and add Flathub (one line below).</li>
+    <li><strong>Download</strong> the file for your CPU, <a href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-x86_64.flatpak" rel="noopener" target="_blank">AIME-3.0.2-x86_64.flatpak</a> for Intel and AMD or <a href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-aarch64.flatpak" rel="noopener" target="_blank">AIME-3.0.2-aarch64.flatpak</a> for ARM64 and Raspberry Pi, plus <a href="https://github.com/venuspcs/aime/releases/download/v3.0.2/SHA256SUMS" rel="noopener" target="_blank">SHA256SUMS</a>, into the same folder.</li>
+    <li><strong>Check it.</strong> The command below should say OK next to your file.</li>
+    <li><strong>Install and run it.</strong> Use the last two commands, with your file name.</li>
+  </ol>
+  <pre><code>flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+sha256sum -c --ignore-missing SHA256SUMS
+flatpak install --user AIME-3.0.2-x86_64.flatpak     # or AIME-3.0.2-aarch64.flatpak
+flatpak run io.github.venuspcs.AIME</code></pre>
+  <p>The sha256 of the x86_64 Flatpak is <code>f931a6f42814d0f0c6f8c0d89ecc4304a39634d27e23549375bd9b9cb9cfc300</code>.<br/>The sha256 of the aarch64 Flatpak is <code>10ca83b60ac89779c1235eba636b4a77d40857e360ec857b87a452cdd8ed2be3</code>.</p>
+  <p>AIME uses <a href="https://ollama.com" rel="noopener" target="_blank">Ollama</a> on the same computer for local models. She pairs well with <a href="https://www.veteranprepper.org/p/cyberdeck-os.html">Cyberdeck OS</a>, my free Linux system built on Debian for offline and off-grid use.</p>
+  <div class="vp-dl">
+    <a class="vp-btn" href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-x86_64.flatpak" rel="noopener" target="_blank">Download x86_64</a>
+    <a class="vp-btn" href="https://github.com/venuspcs/aime/releases/download/v3.0.2/AIME-3.0.2-aarch64.flatpak" rel="noopener" target="_blank">Download ARM64</a>
+    <a class="vp-btn vp-btn-alt" href="https://github.com/venuspcs/aime/releases/tag/v3.0.2" rel="noopener" target="_blank">AIME 3.0.2 release page</a>
+  </div>
+</div>
+
+<div class="vp-section" id="vp-links">
+  <div class="vp-section-head">
+    <h2>Links</h2>
+  </div>
+  <div class="vp-links">
+    <p>Versions, what changed and what&rsquo;s next: <a href="https://github.com/venuspcs/aime/blob/main/OVERVIEW.md" rel="noopener" target="_blank">AIME Overview and Roadmap</a>.</p>
+    <p>Questions or feedback: <a href="https://github.com/venuspcs/aime/issues/new" rel="noopener" target="_blank">GitHub issues</a>. Include the version from the About tab, and leave out tokens, pairing codes and passwords.</p>
+    <p>Report a security problem privately: <a href="https://github.com/venuspcs/aime/security/advisories/new" rel="noopener" target="_blank">GitHub security advisories</a>.</p>
+    <p>The system she was made for: <a href="https://www.veteranprepper.org/p/cyberdeck-os.html">Cyberdeck OS</a>.</p>
+    <p>My X: <a href="https://x.com/VeteranPrepper" rel="noopener" target="_blank">@VeteranPrepper</a></p>
+      </div>
+</div>
+
+<div class="vp-support">
+  <h2>Support</h2>
+  <p>If you want to help out, donations go to the veterans sanctuary.</p>
+  <p>X Money: <a href="https://x.com/VeteranPrepper" rel="noopener" target="_blank">@veteranprepper</a> - then click the $<br>
+  Cash App: <a href="https://cash.app/$richardcolbert72" rel="noopener" target="_blank">$richardcolbert72</a><br>
+  Venmo: <a href="https://venmo.com/u/Richard-Colbert-17" rel="noopener" target="_blank">@Richard-Colbert-17</a></p>
+</div>
+
+</div>
+<div class="vp-moretools">
+<style type="text/css">
+.vp-moretools { box-sizing: border-box; max-width: 100%; margin: 28px auto 8px; padding: 20px 0 8px; border-top: 1px solid #e0e0e0; color: #424242; font-family: Roboto, Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.55; text-align: left; }
+.vp-moretools *, .vp-moretools *::before, .vp-moretools *::after { box-sizing: border-box; }
+.vp-moretools a { color: #2196f3; text-decoration: none; }
+.vp-moretools a:hover, .vp-moretools a:focus { text-decoration: underline; }
+.vp-moretools .vp-mt-head { margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid #2196f3; }
+.vp-moretools .vp-mt-head h2 { margin: 0; font-size: 1.25rem; color: #333; font-weight: 700; }
+.vp-moretools .vp-mt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.vp-moretools .vp-mt-card { display: flex; flex-direction: column; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); padding: 14px 16px 16px; }
+.vp-moretools .vp-mt-card h3 { margin: 0 0 6px; font-size: 1.05rem; line-height: 1.3; font-weight: 700; color: #333; }
+.vp-moretools .vp-mt-card h3 a { color: #333; }
+.vp-moretools .vp-mt-card h3 a:hover { color: #2196f3; }
+.vp-moretools .vp-mt-card p { margin: 0 0 12px; font-size: 0.92rem; color: #555; flex: 1; }
+.vp-moretools .vp-mt-btn { display: inline-block; align-self: flex-start; padding: 8px 14px; border-radius: 4px; background: #2196f3; color: #fff !important; font-weight: 700; font-size: 0.88rem; letter-spacing: 0.01em; text-decoration: none !important; }
+.vp-moretools .vp-mt-btn:hover, .vp-moretools .vp-mt-btn:focus { background: #1976d2; color: #fff !important; text-decoration: none !important; }
+@media (max-width: 640px) {
+  .vp-moretools .vp-mt-grid { grid-template-columns: 1fr; }
+  .vp-moretools .vp-mt-btn { align-self: center; }
+}
+</style>
+  <div class="vp-mt-head">
+    <h2>More tools by @VeteranPrepper</h2>
+  </div>
+  <div class="vp-mt-grid">
+    <article class="vp-mt-card">
+      <h3><a href="https://www.veteranprepper.org/p/cyberdeck-os.html">Cyberdeck OS</a></h3>
+      <p>A lean, open-source Linux system, built on Debian, for cyberdecks and for anyone who wants a deck that can carry an offline library.</p>
+      <a class="vp-mt-btn" href="https://www.veteranprepper.org/p/cyberdeck-os.html">See Cyberdeck OS</a>
+    </article>
+    <article class="vp-mt-card">
+      <h3><a href="https://www.veteranprepper.org/p/bots.html">Bots</a></h3>
+      <p>Free Grok bots for veterans, homesteaders, and anyone on X, including VA benefits and claims help, homestead and ham radio tools, and X helpers.</p>
+      <a class="vp-mt-btn" href="https://www.veteranprepper.org/p/bots.html">See the bots</a>
+    </article>
+    <article class="vp-mt-card">
+      <h3><a href="https://www.veteranprepper.org/p/social-media-signature.html">Social Media Signature</a></h3>
+      <p>A free browser extension that adds your sign-off, a link, or a short note when you post, comment, or reply.</p>
+      <a class="vp-mt-btn" href="https://www.veteranprepper.org/p/social-media-signature.html">Get the extension</a>
+    </article>
+    <article class="vp-mt-card">
+      <h3><a href="https://www.veteranprepper.org/p/guides-and-gadgets.html">Cyberdeck Field Kit</a></h3>
+      <p>A ready-to-go rugged field cyberdeck with a mesh radio, set up with Cyberdeck OS and AIME. A solar charging add-on is available.</p>
+      <a class="vp-mt-btn" href="https://www.veteranprepper.org/p/guides-and-gadgets.html">See the field kit</a>
+    </article>
+  </div>
+</div>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "AIME",
+  "alternateName": "AIME Offline AI Agent",
+  "url": "https://www.veteranprepper.org/p/aime-offline-ai-agent.html",
+  "description": "AIME 3.0 is a free offline AI agent for Linux: local chat and coding, ZIM library, maps, images, linked PCs on x86_64 and ARM64. No cloud, no account.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Linux",
+  "softwareVersion": "3.0",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "Richard Colbert",
+    "alternateName": "VeteranPrepper",
+    "url": "https://www.veteranprepper.org/"
+  }
+}
+</script>
