@@ -82,6 +82,15 @@ export function factsBlock(lines) {
 }
 export const HIT_DISTANCE = 0.75
 export const HIT_DISTANCE_WIDE = 2.0
+// Meko can report savings per bucket (memory.tokens_saved) while token_savings.tokens_saved stays 0: add the buckets up then
+export function tokensSaved(ctx) {
+  const top = Number(ctx?.token_savings?.tokens_saved) || 0
+  if (top > 0 || !ctx || typeof ctx !== 'object') return top
+  const seen = new Set(); let sum = 0
+  const take = o => { if (o && typeof o === 'object' && !Array.isArray(o) && !seen.has(o)) { seen.add(o); const v = Number(o.tokens_saved); if (v > 0) sum += v } }
+  for (const holder of [ctx.token_savings, ctx.results, ctx]) if (holder && typeof holder === 'object') for (const [k, v] of Object.entries(holder)) if (k !== 'token_savings' && k !== 'results') take(v)
+  return sum
+}
 
 // ---------- key store ----------
 export function keyPath(dir = CONFIG_DIR) { return path.join(dir, 'meko-key') }
@@ -292,11 +301,11 @@ export function createMeko({ cfg = {}, keyFile = keyPath(), dataDir = DATA_DIR, 
         ctx = await tool('context_search', { ...base, conversation_hit_distance: HIT_DISTANCE_WIDE }, 8000)
         got = factLines({ ctx, memories, query, max: 5 }); last.wide = true
       }
-      live.reads++; live.tokensSaved += Number(ctx?.token_savings?.tokens_saved) || 0
+      const saved = tokensSaved(ctx); live.reads++; live.tokensSaved += saved
       const counts = got.lines.reduce((a, l) => (a[l.source] = (a[l.source] || 0) + 1, a), {})
       Object.assign(last, { raw: got.raw, used: got.lines.length, quality: ctx?.match_quality || '', ms: Date.now() - t0 })
       live.lastSearch = last
-      return { conversationId: cid, block: factsBlock(got.lines), lines: got.lines, counts, raw: got.raw, wide: last.wide, ms: last.ms, quality: last.quality, saved: Number(ctx?.token_savings?.tokens_saved) || 0, error: last.error }
+      return { conversationId: cid, block: factsBlock(got.lines), lines: got.lines, counts, raw: got.raw, wide: last.wide, ms: last.ms, quality: last.quality, saved, error: last.error }
     } catch (e) {
       note(e); last.error = live.lastError; last.ms = Date.now() - t0; live.lastSearch = last
       return { offline: true, block: '', lines: [], counts: {}, raw: last.raw, ms: last.ms, error: live.lastError }
@@ -344,7 +353,10 @@ export function createMeko({ cfg = {}, keyFile = keyPath(), dataDir = DATA_DIR, 
   async function search(q, source = 'auto') {
     const pack = await datapack(); const cid = await conversation('search', 'AIME search')
     if (source === 'knowledge_base') return { knowledge_base: await tool('knowledgebase_search', { query: String(q).slice(0, 2000), conversation_id: cid, datapack_id: pack, agent_id: AGENT_ID, limit: 8 }) }
-    return tool('context_search', { query: String(q).slice(0, 2000), conversation_id: cid, agent_id: AGENT_ID, datapack_id: pack, limit: 8, force_source: source })
+    const r = await tool('context_search', { query: String(q).slice(0, 2000), conversation_id: cid, agent_id: AGENT_ID, datapack_id: pack, limit: 8, force_source: source })
+    const saved = tokensSaved(r); live.reads++; live.tokensSaved += saved
+    if (r && typeof r === 'object' && !Array.isArray(r)) r.tokens_saved_total = saved
+    return r
   }
   // add a document to the datapack's knowledge base (presigned POST, then Meko indexes it)
   async function uploadDocument(file) {

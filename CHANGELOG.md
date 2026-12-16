@@ -15,6 +15,7 @@ This history is taken from the published GitHub releases, the AIME changelog and
 - **Facts, not noise.** What Meko finds goes in right before your question as "Known facts about the user (from Meko)", with clear instructions to use them. Old "I don't know" replies are stripped out, and with Meko on the system prompt no longer tells the model it knows nothing.
 - **The switch applies at once.** Turning Meko mode on or off saves immediately, with no extra Save click.
 - **See what happened.** Settings shows the last Meko search: how much was found and how much was used. The decision trace records the same, plus any error.
+- **Token savings add up.** When Meko reports savings per bucket (memories, past chats, documents) but a zero overall total, AIME adds the buckets up, so Settings shows the real number instead of about 0.
 
 #### Chat
 - **New chat** button next to Clear. Clear wipes the screen but keeps the conversation going. New chat starts a fresh one, and the old one stays saved.
