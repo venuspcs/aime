@@ -4,9 +4,9 @@
 
 Built by a disabled Navy veteran. Free and open source.
 
-**Current version: AIME 3.0.2** (released December 16, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi).
+**Current version: AIME 3.1.0** (released December 17, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi).
 
-[Download AIME 3.0.2](https://github.com/venuspcs/aime/releases/tag/v3.0.2) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Download AIME 3.1.0](https://github.com/venuspcs/aime/releases/tag/v3.1.0) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -26,7 +26,7 @@ Paid AI services add up fast, and they stop working the moment the internet does
 - **No cloud, no subscription.** She uses free local models through [Ollama](https://ollama.com), and can also use her bundled llama.cpp engine. Chats, memory notes, jobs, libraries and models stay on your computers.
 - **Never root.** AIME doesn't run as root and doesn't keep your password. If a step needs an administrator, your own desktop asks and you approve or deny it.
 - **Nothing downloads without a yes.** Models, voice files, ZIM libraries and tools wait until you agree, and every download shows its size first.
-- **Your data stays yours.** Nothing is sent to a cloud service unless you turn on Meko mode yourself.
+- **Your data stays yours.** Nothing leaves your computer unless you turn on Private Shared Memory yourself, and then only end-to-end encrypted data that only your own computers can read.
 
 ## What AIME can do
 
@@ -50,16 +50,17 @@ Cut a region out of an offline world map and view it right inside AIME. Make ima
 ### Bots and a Team
 The Bots tab gives you ready-made helpers for everyday tasks, and you can shape them to fit how you work. The Team plans a job, works the steps, and reviews the answer before it reaches you, all on your own models.
 
-### Meko mode: one shared memory for all your AIMEs (new in 3.0.1, sharper recall in 3.0.2, optional)
-Turn on **Settings > Meko shared memory**, paste your own [Meko](https://mekodata.ai) API key, and AIME plugs into a shared context layer:
+### Private Shared Memory: your memory on all your computers, end-to-end encrypted (new in 3.1.0, optional)
+Turn on **Settings > Private Shared Memory**, create an AIME Sync Account (a username and a strong passphrase), and sign in to the same account on any of your other AIME computers, even on a different network.
 
-- **Context in:** before each chat reply, one Meko search across your memories, knowledge base and past chats feeds the best matches to your local model.
-- **Decision traces out:** every reply is saved with why the router picked that model, what context it found and the token count. Coding jobs save their plan, report and changed files.
-- **Memory everywhere:** memory notes you save become Meko memories, so every machine that shares the datapack knows them.
-- **Remember anything:** type "Remember my truck is a white 2021 Ford F150" and she saves it and says so. Ask "what truck do I have" later, in any chat, on any of your machines.
-- **Offline-safe:** no connection, no problem. Writes wait on your computer and go out later, and chat keeps working locally.
+- **Remember anything, everywhere:** type "Remember my truck is a white 2021 Ford F150" on one computer and ask "what truck do I have" on another.
+- **What syncs:** facts you ask her to remember, your preferences, your memory notes, short summaries of finished coding jobs, and deletes. Chats and files never sync.
+- **Zero-knowledge:** everything is encrypted on your computer with AES-256-GCM before it leaves. Your passphrase is turned into keys on your computer (scrypt, then HKDF), and it never leaves it. The sync server only stores scrambled data, so even someone with the whole database could not read a word of your memory.
+- **Your devices, your call:** see every linked device, revoke one, sign out, change your passphrase, or delete the account and everything on the server.
+- **Recovery key:** shown once when you create the account, for the day you forget your passphrase.
+- **Offline-safe:** no connection? Memory saves on your computer and syncs later. Chat always works locally.
 
-It is **off by default**. Off means no call leaves your computer. Your key is stored in its own file with mode 600, never logged and never shared with linked computers.
+It is **off by default**. Off means AIME makes zero network calls for memory. The sync server's code is in [server/private-memory](server/private-memory), so anyone can check what it stores.
 
 ### She remembers what you tell her
 Save a memory note once and she uses it in every chat. Notes and jobs stay in your own user folder, so they survive an upgrade.
@@ -78,24 +79,23 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
    ```sh
    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
    ```
-2. Download the file for your CPU from the [AIME 3.0.2 release](https://github.com/venuspcs/aime/releases/tag/v3.0.2), plus `SHA256SUMS`, into the same folder:
-   - `AIME-3.0.2-x86_64.flatpak` for Intel and AMD PCs (about 304 MB)
-   - `AIME-3.0.2-aarch64.flatpak` for ARM64 and Raspberry Pi (about 289 MB)
+2. Download the file for your CPU from the [AIME 3.1.0 release](https://github.com/venuspcs/aime/releases/tag/v3.1.0), plus `SHA256SUMS`, into the same folder:
+   - `AIME-3.1.0-x86_64.flatpak` for Intel and AMD PCs (about __SIZE_X86__)
+   - `AIME-3.1.0-aarch64.flatpak` for ARM64 and Raspberry Pi (about __SIZE_ARM__)
 3. Check the download (it should say `OK` next to your file):
    ```sh
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 4. Install and start it:
    ```sh
-   flatpak install --user AIME-3.0.2-x86_64.flatpak     # or AIME-3.0.2-aarch64.flatpak
+   flatpak install --user AIME-3.1.0-x86_64.flatpak     # or AIME-3.1.0-aarch64.flatpak
    flatpak run io.github.venuspcs.AIME
    ```
 
 Checksums:
 
 ```
-f931a6f42814d0f0c6f8c0d89ecc4304a39634d27e23549375bd9b9cb9cfc300  AIME-3.0.2-x86_64.flatpak
-10ca83b60ac89779c1235eba636b4a77d40857e360ec857b87a452cdd8ed2be3  AIME-3.0.2-aarch64.flatpak
+__SUMS__
 ```
 
 Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.0.2 on, use **About > Check for updates**; on 3.0.0 or older, install 3.0.2 once with the steps above. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
@@ -120,7 +120,7 @@ The script stamps the commit, builds with `flatpak-builder`, and writes `AIME-<v
 
 | Path | What it is |
 | --- | --- |
-| `src/` | The AIME service (Node.js): chat, jobs, models, peers, Library, maps, images, bots, Team and optional Meko mode (`src/meko.mjs`) |
+| `src/` | The AIME service (Node.js): chat, jobs, models, peers, Library, maps, images, bots, Team and optional Private Shared Memory (`src/privmem.mjs`) |
 | `desktop/` | The desktop window (Python, PyQt6) |
 | `gui/` | The web interface served to the window |
 | `flatpak/` | Flatpak manifest, launcher, desktop files and metadata, and `build.sh` |

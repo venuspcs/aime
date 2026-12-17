@@ -28,14 +28,20 @@ import * as LIB from './library.mjs'; import * as FS from './faststore.mjs'; imp
 import { socketPath, pairingSecretPath } from './apitoken.mjs'
 import * as A28 from './aime28.mjs'; import * as ADD from './addons.mjs'; import * as EX from './extras.mjs'; import * as F6 from './features286.mjs'
 import * as SL from './seclab.mjs'; import * as KW from './kiwixsrv.mjs'
-import { createMeko, saveKey as mekoSaveKey, clearKey as mekoClearKey, sessionFor as mekoSession, rememberIntent, aboutUser } from './meko.mjs'   // 3.0.1: optional Meko mode, off by default
+import { createPrivMem } from './privmem.mjs'   // 3.1.0: optional Private Shared Memory, off by default
+import { rememberIntent, aboutUser } from './memtext.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const cfg = loadGlobal()
-// 3.0.1: Meko mode. Does nothing until the user turns it on in Settings and saves their own key.
-const MEKO = createMeko({ cfg, nodeName: cfg.nodeName, log: console })
-setInterval(() => { MEKO.flush().catch(() => {}) }, 5 * 60 * 1000).unref?.()
-// 3.0.2: a remembered fact always lands in this computer's memory notes, and in Meko when Meko mode is on
+// 3.1.0: Private Shared Memory. Makes no network call until the user turns it on in Settings and signs in to their AIME Sync Account.
+const PM = createPrivMem({ cfg, nodeName: cfg.nodeName })
+// 3.1.0 upgrade: 3.0.x kept a third-party cloud-memory API key and a plaintext outbox of chats for it. AIME no longer uses that
+// service, so the leftover key, outbox and state files AIME itself created are removed (never anything else).
+for (const f of [path.join(CONFIG_DIR, 'meko-key'), path.join(DATA_DIR, 'meko-outbox.jsonl'), path.join(DATA_DIR, 'meko-state.json')]) {
+  try { if (fs.lstatSync(f).isFile()) fs.unlinkSync(f) } catch { /* not there */ }
+}
+setInterval(() => { PM.autoSync() }, 5 * 60 * 1000).unref?.()
+// a remembered fact always lands in this computer's memory notes, and in Private Shared Memory when it is on
 async function rememberFact(fact) {
   const text = aboutUser(fact)
   let local = false
@@ -46,20 +52,23 @@ async function rememberFact(fact) {
     local = true
   } catch { /* reported below */ }
   let r = { saved: 'off', text }
-  try { r = await MEKO.remember(fact) } catch (e) { r = { saved: 'error', text, error: String(e?.message || e) } }
-  const err = String(r.error || '').replace(/mko_[A-Za-z0-9_-]+/g, 'mko_***').slice(0, 160)
-  const reply = r.saved === 'meko' ? '✅ Saved to Meko: ' + text + '. Every AIME that uses your Meko datapack can use it now.'
-    : !local ? (r.saved === 'queued' ? '✅ Saved to the Meko outbox: ' + text + '. It goes to Meko when the connection is back.' : 'I could not save that on this computer' + (err ? ' or in Meko (' + err + ')' : '') + '.')
-    : r.saved === 'queued' ? '✅ Saved on this computer: ' + text + '. Meko is offline right now, so it goes to Meko when the connection is back.'
-    : r.saved === 'error' ? '✅ Saved on this computer: ' + text + '. Meko did not take it' + (err ? ' (' + err + ')' : '') + '.'
-    : '✅ Saved on this computer: ' + text + '.' + (cfg.meko?.enabled ? '' : ' Meko mode is off, so it stays here.')
+  try { r = await PM.remember(text) } catch (e) { r = { saved: 'error', text, error: String(e?.message || e) } }
+  const err = String(r.error || '').slice(0, 160)
+  const where = !local ? 'I could not save that on this computer' + (r.saved === 'synced' ? ', but it is saved in your Private Shared Memory: ' + text + '.' : '.')
+    : r.saved === 'synced' ? '✅ Saved on this computer and in your Private Shared Memory: ' + text + '. Your other AIME computers get it on their next sync.'
+    : r.saved === 'queued' ? '✅ Saved on this computer: ' + text + '. The sync server could not be reached, so it syncs to your other computers later.'
+    : r.saved === 'locked' ? '✅ Saved on this computer: ' + text + '. Unlock Private Shared Memory in Settings to sync it.'
+    : r.saved === 'signed_out' ? '✅ Saved on this computer: ' + text + '. Sign in to your AIME Sync Account in Settings to sync it.'
+    : r.saved === 'error' ? '✅ Saved on this computer: ' + text + '. It did not sync' + (err ? ' (' + err + ')' : '') + '.'
+    : '✅ Saved on this computer: ' + text + '.' + (PM.enabled() ? '' : ' Private Shared Memory is off, so it stays here.')
+  const reply = where
   return { ...r, local, reply }
 }
-// 3.0.2: with Meko on, the model is told it has the user's saved facts, not that it knows nothing
+// with Private Shared Memory on, the model is told it has the user's saved facts, not that it knows nothing
 const OFFLINE_LINE = 'You work offline, so you cannot browse the internet.'
-const MEKO_LINE = 'You cannot browse the internet, but Meko shared memory is on: facts the user saved are given to you right before their message. Use them, and never say you are offline or do not remember when a given fact answers the question.'
-function chatSystem() { return MEKO.enabled() && CHAT_SYSTEM.includes(OFFLINE_LINE) ? CHAT_SYSTEM.replace(OFFLINE_LINE, MEKO_LINE) : CHAT_SYSTEM }
-// put the Meko facts right before the newest user message, where a small model reads them
+const PSM_LINE = 'You cannot browse the internet, but the user\'s Private Shared Memory is on: facts the user saved on any of their computers are given to you right before their message. Use them, and never say you are offline or do not remember when a given fact answers the question.'
+function chatSystem() { return PM.active() && CHAT_SYSTEM.includes(OFFLINE_LINE) ? CHAT_SYSTEM.replace(OFFLINE_LINE, PSM_LINE) : CHAT_SYSTEM }
+// put the shared facts right before the newest user message, where a small model reads them
 function withFacts(history, block) {
   if (!block) return history
   let i = history.length - 1; while (i >= 0 && history[i]?.role !== 'user') i--
@@ -322,22 +331,13 @@ function failJob(job, text) {
   emit(job, { type: 'error', text: job.result })
   writeJobLog(job)
   saveJob(job)
-  mekoJob(job)
+  memoryJob(job)
   return job
 }
-// 3.0.1: with Meko mode on, a finished job sends its decision trace (route + plan lines), its report and up to 5 changed files.
-function mekoJob(job) {
-  if (!MEKO.enabled()) return
-  try {
-    let dir = ''; try { dir = projectDir(job.project) } catch { dir = '' }
-    const files = realFileChanges(job).slice(0, 5).map(([f]) => {
-      const p = path.isAbsolute(f) ? f : path.join(dir, f)
-      try { const st = fs.statSync(p); return st.size <= 256 * 1024 ? { name: f, b64: fs.readFileSync(p).toString('base64') } : { name: f } } catch { return { name: f } }
-    })
-    const decisions = (job.events || []).filter(e => (e.type === 'route' || e.type === 'plan') && e.text).map(e => String(e.text).replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 8)
-    const model = job.model?.model ? (job.model.provider ? job.model.provider + '/' : '') + job.model.model : ''
-    MEKO.recordJob({ id: job.id, project: job.project, task: job.task, status: job.status, model, result: job.result, decisions, files }).catch(() => {})
-  } catch { /* Meko never breaks a job */ }
+// 3.1.0: with Private Shared Memory on, a finished job leaves a short encrypted project summary (task, status, result; never file contents).
+function memoryJob(job) {
+  if (!PM.active()) return
+  try { PM.recordJob({ id: job.id, project: job.project, task: job.task, status: job.status, result: job.result }) } catch { /* memory never breaks a job */ }
 }
 
 
@@ -879,7 +879,7 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
       }
       job.status = 'done'; job.complete = best.complete; markEnded(job); job.result = summaryWithSteps(best.result, job.doneSteps)
       writeJobLog(job)
-      mekoJob(job)
+      memoryJob(job)
     } else failJob(job, job.result || 'The job failed before it recorded a result.')
     } catch (e) {
       if (job.status !== 'cancelled') failJob(job, e.message || String(e))
@@ -1214,7 +1214,6 @@ async function agentCompletion(b, res) {
   const remembered = !sm && !voice && !waiting ? rememberIntent(task) : null
   if (remembered) {                                     // 3.0.2: "Remember ..." / "note that ..." / "my X is ..." -> memory, no model needed
     const out = await rememberFact(remembered)
-    if (MEKO.enabled()) MEKO.afterChat({ session: mekoSession(name, (b.messages || []).filter(m => m.role !== 'system'), b.aime_chat_id), title: task.replace(/\s+/g, ' ').slice(0, 80), input: task, output: out.reply, model: 'none', reasoning: 'The message asked AIME to remember a fact, so it was saved with memory_add instead of going to a model.', plan: ['Detected a remember request in chat', out.saved === 'meko' ? 'Saved the fact to Meko memory and this computer' : 'Saved the fact on this computer (' + out.saved + ')', 'Confirmed it to the user'], meta: { node: cfg.nodeName, project: name } }).catch(() => {})
     return replyText(b, res, out.reply)
   }
   const prevJob = !sm && !voice && !waiting ? jobFromHistory(b.messages) : null
@@ -1252,18 +1251,10 @@ async function agentCompletion(b, res) {
     const libBlock = RS.wantsResearch(task) ? await (async () => { const q = RS.researchQuestion(task); const src = await researchSources(q); return RS.buildPrompt(q, src).system })() : await libraryContextFor(task)   // 2.5.0 library, 2.6.0 /research
     const chatOpts = { keepAlive: '15m', think: false }
     if (!proj.auto && M.profile({ model: m.model }).caps.reason) delete chatOpts.think
-    // 3.0.1 Meko mode: shared context in, then the turn + why this model + token counts out. Off = no network call at all.
-    let mekoBlock = '', mekoDone
-    if (!voice && MEKO.enabled()) {
-      const session = mekoSession(name, history, aime_chat_id), title = task.replace(/\s+/g, ' ').slice(0, 80)
-      MEKO.syncNotes(notes).catch(() => {})
-      const mk = await MEKO.beforeChat({ session, title, text: task })
-      mekoBlock = mk?.block || ''
-      const why = proj.auto ? String(prefix || '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 900) : 'Project override: this project always uses ' + m.provider + '/' + m.model + '.'
-      const raw = mk?.raw || {}
-      const got = mk?.offline ? 'Meko search failed (' + (mk?.error || 'unreachable') + '), so the answer used local memory notes only'
-        : 'Meko search: ' + (raw.memory || 0) + ' memories, ' + (raw.conversation || 0) + ' past chats, ' + (raw.knowledge || 0) + ' documents found; used ' + (mk?.lines?.length || 0) + ' as facts' + (mk?.wide ? ' (wide fallback)' : '') + (mk?.error ? '; ' + mk.error : '') + (mk?.saved ? '; about ' + mk.saved + ' tokens saved' : '')
-      mekoDone = ({ content, usage }) => { MEKO.afterChat({ session, title, input: task, output: content, model: m.provider + '/' + m.model, reasoning: why || ('Answered with ' + m.model + '.'), plan: [got, libBlock ? 'Added Library or research sources from this computer' : 'No Library sources on this computer matched', 'Answered with ' + m.model + ' on ' + (cfg.nodeName || 'this machine')], usage, meta: { node: cfg.nodeName, project: name, matchQuality: mk?.quality || '' } }).catch(() => {}) }
+    // 3.1.0 Private Shared Memory: decrypted on this computer, matched here, no network call in the chat path. Off = nothing at all.
+    let psmBlock = ''
+    if (!voice && PM.active()) {
+      try { PM.syncNotes(notes); psmBlock = PM.beforeChat({ text: task, localNotes: notes }).block } catch { psmBlock = '' }
     }
     if (voice) {
       try { return await router.proxyChat({ ...rest, model: `${m.provider}/${m.model}`, messages: [{ role: 'system', content: withLibrary(withMemory(voiceSystem(), notes), libBlock) }, ...history.slice(-6)], tools: undefined }, res, chatOpts) }
@@ -1274,7 +1265,7 @@ async function agentCompletion(b, res) {
       }
     }
     const shown = chatPrefix(prefix)
-    return router.proxyChat({ ...rest, model: `${m.provider}/${m.model}`, messages: [{ role: 'system', content: withLibrary(withMemory(chatSystem(), notes), libBlock) }, ...withFacts(history, mekoBlock)], tools: undefined }, res, { ...chatOpts, scrub: scrubFakeClaims, onDone: mekoDone, ...(shown ? { prefix: '*' + shown.replace(/\n/g, '*  \n*') + '*' } : {}) })
+    return router.proxyChat({ ...rest, model: `${m.provider}/${m.model}`, messages: [{ role: 'system', content: withLibrary(withMemory(chatSystem(), notes), libBlock) }, ...withFacts(history, psmBlock)], tools: undefined }, res, { ...chatOpts, scrub: scrubFakeClaims, ...(shown ? { prefix: '*' + shown.replace(/\n/g, '*  \n*') + '*' } : {}) })
   }
   let job
   if (sm) {                                            // reattach to a running or finished job
@@ -1368,7 +1359,7 @@ async function handle(req, res, surface) {
       res.writeHead(200, headers)
       return res.end(fs.readFileSync(path.join(HERE, '..', 'gui', 'index.html')))
     }
-    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: '3.0.2' })
+    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: '3.1.0' })
     if (surface === 'peer' && p === '/api/peer/team-work' && req.method === 'POST') { const b = await body(req); let c = await botCandidates(); if (!c.length) c = await botCandidates(true); if (!c.length) return send(res, 409, { error: 'no model installed' })
       try { const t = await ollamaChat(c, Array.isArray(b.messages) ? b.messages.slice(0, 12).map(m => ({ role: String(m.role || 'user').slice(0, 12), content: String(m.content || '').slice(0, 24000) })) : [], TEAM_STEP_MS - 30000); return send(res, 200, { text: t, model: lastChatModel, node: cfg.nodeName }) } catch (e) { return send(res, 502, { error: e.message }) } }
     if (p === '/api/peer/info') {
@@ -1791,7 +1782,7 @@ async function handle(req, res, surface) {
       return send(res, 200, { ok: decide(j, v) })
     }
     const m = p.match(/^\/api\/jobs\/([\w-]+)$/); if (m) { const j = jobs.get(m[1]); if (!j) return send(res, 404, { error: 'no such job' }); const { subs, proc, _decide, files, ...pub } = j; return send(res, 200, { ...pub, files: files ? [...files] : [] }) }
-    if (surface === 'local' && p.startsWith('/api/meko')) return mekoRoute(p, req, res)
+    if (surface === 'local' && p.startsWith('/api/privmem')) return privmemRoute(p, req, res)
     if (surface === 'local' && p === '/api/peers/setup' && req.method === 'GET') return send(res, 200, peerSetupView())
     if (surface === 'local' && p === '/api/peers/setup' && req.method === 'POST') {
       try { applyPeerSetup(await body(req)) } catch (e) { return send(res, 400, { error: e.message }) }
@@ -1873,33 +1864,44 @@ function peerSetupView() {
     hint: 'The window stays on 127.0.0.1. LAN access is off until you turn it on here and on the other machine. Both sides enter the same pairing code and add each other. Nothing connects before that. Allow TCP 8766 and UDP 8767 from the local network only. Do not open them to the internet.'
   }
 }
-// 3.0.1 Meko mode settings. The key goes to its own 0600 file and is never echoed back.
-async function mekoRoute(p, req, res) {
+// 3.1.0 Private Shared Memory settings and account. Local surface only. Passphrases and recovery keys pass through in memory and are never stored or logged.
+function savePrivmemConfig(m) {
+  cfg.privmem = m
+  const file = path.join(CONFIG_DIR, 'config.json')
+  let cur = {}
+  try { cur = JSON.parse(fs.readFileSync(file, 'utf8')); if (!cur || typeof cur !== 'object' || Array.isArray(cur)) cur = {} } catch { cur = {} }
+  delete cur.meko   // the 3.0.x setting (see the upgrade cleanup above)
+  cur.privmem = { enabled: m.enabled === true, ...(m.url ? { url: m.url } : {}) }
+  fs.mkdirSync(CONFIG_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify(cur, null, 2), { mode: 0o600 })
+}
+const str = (v, max = 512) => typeof v === 'string' ? v.slice(0, max) : ''
+async function privmemRoute(p, req, res) {
   try {
-    if (p === '/api/meko' && req.method === 'GET') return send(res, 200, MEKO.status())
-    if (p === '/api/meko' && req.method === 'POST') {
-      const b = await body(req)
-      if (b.forgetKey === true) mekoClearKey()
-      if (typeof b.key === 'string' && b.key.trim()) mekoSaveKey(b.key)
-      const m = { ...(cfg.meko || {}) }
+    if (p === '/api/privmem' && req.method === 'GET') return send(res, 200, PM.status())
+    if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' })
+    const b = await body(req)
+    if (p === '/api/privmem') {
+      const m = { ...(cfg.privmem || {}) }
       if (typeof b.enabled === 'boolean') m.enabled = b.enabled
-      if (typeof b.datapack === 'string') m.datapack = b.datapack.trim().slice(0, 80) || 'AIME'
-      cfg.meko = m
-      const file = path.join(CONFIG_DIR, 'config.json')
-      let cur = {}
-      try { cur = JSON.parse(fs.readFileSync(file, 'utf8')); if (!cur || typeof cur !== 'object' || Array.isArray(cur)) cur = {} } catch { cur = {} }
-      cur.meko = { enabled: m.enabled === true, datapack: m.datapack || 'AIME' }
-      fs.mkdirSync(CONFIG_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify(cur, null, 2), { mode: 0o600 })
-      return send(res, 200, MEKO.status())
+      savePrivmemConfig(m)
+      return send(res, 200, PM.status())
     }
-    if (p === '/api/meko/remember' && req.method === 'POST') { const b = await body(req); const t = String(b.text || '').trim().slice(0, 2000); if (!t) return send(res, 400, { error: 'text required' }); const out = await rememberFact(rememberIntent(t) || t); return send(res, 200, { saved: out.saved, local: out.local, text: out.text, reply: out.reply, status: MEKO.status() }) }
-    if (!MEKO.enabled()) return send(res, 409, { error: 'Meko mode is off. Turn it on in Settings and save your Meko API key first.' })
-    if (p === '/api/meko/test' && req.method === 'POST') return send(res, 200, { ...(await MEKO.test()), status: MEKO.status() })
-    if (p === '/api/meko/flush' && req.method === 'POST') return send(res, 200, { sent: await MEKO.flush(), status: MEKO.status() })
-    if (p === '/api/meko/search' && req.method === 'POST') { const b = await body(req); const q = String(b.q || '').trim(); if (!q) return send(res, 400, { error: 'q required' }); const src = ['auto', 'memory', 'knowledge_base', 'conversation'].includes(b.source) ? b.source : 'auto'; return send(res, 200, await MEKO.search(q, src)) }
-    if (p === '/api/meko/upload' && req.method === 'POST') { const b = await body(req); const f = path.resolve(String(b.file || '')); if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(res, 400, { error: 'file not found' }); return send(res, 200, await MEKO.uploadDocument(f)) }
+    if (p === '/api/privmem/remember') { const t = str(b.text, 2000).trim(); if (!t) return send(res, 400, { error: 'text required' }); const out = await rememberFact(rememberIntent(t) || t); return send(res, 200, { saved: out.saved, local: out.local, text: out.text, reply: out.reply, status: PM.status() }) }
+    if (p === '/api/privmem/register') { const out = await PM.register({ username: str(b.username, 64), passphrase: str(b.passphrase, 300), remember: b.remember === true }); return send(res, 200, { recoveryKey: out.recoveryKey, status: PM.status() }) }
+    if (p === '/api/privmem/login') return send(res, 200, await PM.login({ username: str(b.username, 64), passphrase: str(b.passphrase, 300), remember: b.remember === true }))
+    if (p === '/api/privmem/recover') return send(res, 200, await PM.recover({ username: str(b.username, 64), recoveryKey: str(b.recoveryKey, 120), newPassphrase: str(b.newPassphrase, 300), remember: b.remember === true }))
+    if (p === '/api/privmem/unlock') return send(res, 200, await PM.unlock({ passphrase: str(b.passphrase, 300), remember: b.remember === true }))
+    if (p === '/api/privmem/lock') return send(res, 200, PM.lock())
+    if (p === '/api/privmem/logout') return send(res, 200, await PM.logout())
+    if (p === '/api/privmem/sync') { const r = await PM.sync(); return send(res, 200, { ...r, status: PM.status() }) }
+    if (p === '/api/privmem/devices') return send(res, 200, { devices: await PM.devices() })
+    if (p === '/api/privmem/revoke') { const r = await PM.revoke(str(b.deviceId, 64)); return send(res, 200, { ...r, status: PM.status() }) }
+    if (p === '/api/privmem/items') return send(res, 200, { items: PM.list() })
+    if (p === '/api/privmem/forget') return send(res, 200, { forgotten: PM.forget(str(b.id, 64)), status: PM.status() })
+    if (p === '/api/privmem/passphrase') return send(res, 200, await PM.changePassphrase({ current: str(b.current, 300), next: str(b.next, 300), revokeOthers: b.revokeOthers === true }))
+    if (p === '/api/privmem/delete-account') return send(res, 200, await PM.deleteAccount({ passphrase: str(b.passphrase, 300) }))
     return send(res, 404, { error: 'not found' })
-  } catch (e) { return send(res, 400, { error: String(e?.message || e).replace(/mko_[A-Za-z0-9_-]+/g, 'mko_***').slice(0, 300) }) }
+  } catch (e) { return send(res, 400, { error: String(e?.message || e).slice(0, 300) }) }
 }
 function writePeerConfig() {
   const file = path.join(CONFIG_DIR, 'config.json')

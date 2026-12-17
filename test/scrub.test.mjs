@@ -5,6 +5,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); cons
 const SKIP_DIR = new Set(['node_modules', '.git', '__pycache__', 'fonts']), BIN = /\.(png|jpe?g|gif|ico|ttf|otf|woff2?|onnx|bin|svg)$/i
 const ALLOW = [/github\.com\/sponsors\/venuspcs/g, /io\.github\.venuspcs\.AIME/g, /github\.com\/venuspcs\/cyberdeck-os/g, /venuspcs\/cyberdeck-os/g, /Cyberdeck OS/g, /cyberdeck-os/g, /cyberdeck-zram/g, /Cyberdeck Amber/g, /cyberdeck-boot-repair/g, /Ask Cyberdeck/g, /api\/cyberdeck\/ask/g, /\|cyberdeck\//g, /share\/cyberdeck/g, /cyberdeck\/manual/g, /Cyberdeck manual/g, /Cyberdeck OS question/g]
 ALLOW.push(/github\.com\/venuspcs\/aime(-test-suite)?/g, /venuspcs\/aime(-test-suite)?/g, /(www\.)?veteranprepper\.org/g)  // own repo, Test Suite repo, and public site
+ALLOW.push(/aime-private-memory\.venuspcs\.workers\.dev/g)  // 3.1.0: the public Private Shared Memory sync endpoint (stores ciphertext only)
 // Owner names and handles are spelled in pieces so this guard does not itself contain them.
 const OWNER = [['rich', 'ard'], ['colb', 'ert'], ['tricky', 'dick'], ['xne', 'wsnetwork'], ['x ne', 'ws network'], ['veteran', 'prepper'], ['disabled', '_vet'], ['cash', '\\.app'], ['ven', 'mo\\.com']].map(a => a.join(''))
 const RULES = [

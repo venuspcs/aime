@@ -553,7 +553,7 @@ class Main(QMainWindow):
         top.addWidget(QLabel('Project')); self.c_proj = QComboBox(); self.c_proj.setMinimumWidth(160); top.addWidget(self.c_proj)
         top.addWidget(QLabel('Model')); self.c_model = QComboBox(); self.c_model.setMinimumWidth(280); top.addWidget(self.c_model)
         self.c_newproj = QPushButton('New project…'); top.addWidget(self.c_newproj); top.addStretch(1)
-        self.c_newchat = QPushButton('New chat'); self.c_newchat.setToolTip('Start a new conversation. The last one stays saved (and in Meko when Meko mode is on).'); top.addWidget(self.c_newchat)
+        self.c_newchat = QPushButton('New chat'); self.c_newchat.setToolTip('Start a new conversation. The last one stays saved.'); top.addWidget(self.c_newchat)
         self.c_clear = QPushButton('Clear'); self.c_clear.setToolTip('Clear the screen. This conversation continues.'); top.addWidget(self.c_clear); v.addLayout(top)
         self.banner = QPushButton(); self.banner.setVisible(False); self.banner.setStyleSheet('QPushButton { background: #5a3b00; color: #ffd27a; padding: 6px; border: 1px solid #b07400; }'); self.banner.clicked.connect(self.review_root); v.addWidget(self.banner)
         self.talk_banner = QLabel('Press Esc to stop her talking'); self.talk_banner.setVisible(False)
@@ -600,7 +600,7 @@ class Main(QMainWindow):
 
     def new_chat(self):
         self.chat_id = new_chat_id(); self.turns.clear(); self.render(); self.save()
-        self.statusBar().showMessage('New chat started. The last chat stays saved' + (' in Meko.' if getattr(self, 'mk_on', None) is not None and self.mk_on.isChecked() else '.'), 6000)
+        self.statusBar().showMessage('New chat started. The last chat stays saved.', 6000)
 
     def send(self, text, from_input=False, show_user=True, voice=False):
         if not text: return
@@ -1289,7 +1289,7 @@ class Main(QMainWindow):
             logo = QLabel(); logo.setPixmap(QPixmap(icon)); logo.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(logo)
         title = QLabel('AIME'); title.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(title)
         build = local_build()
-        ver = QLabel('Version 3.0.2' + (f'  ({build})' if build else ''))
+        ver = QLabel('Version 3.1.0' + (f'  ({build})' if build else ''))
         ver.setAlignment(Qt.AlignmentFlag.AlignCenter); ver.setWordWrap(True); v.addWidget(ver)
         # 2.0.3: Donations, near the top and hard to miss. 2.5.0: bigger, and it flashes at launch.
         don = QLabel('<div style="font-size:18pt"><b>❤ Keep AIME free: please donate ❤</b></div>'
@@ -1323,7 +1323,7 @@ class Main(QMainWindow):
         self.about_hw.setWordWrap(True)
         v.addWidget(self.about_hw)
         from update_ui import UpdatePanel
-        self.update_panel = UpdatePanel('3.0.2', w)
+        self.update_panel = UpdatePanel('3.1.0', w)
         v.addWidget(self.update_panel)
         v.addStretch(1)
         self.tabs.addTab(w, 'About')
@@ -1345,7 +1345,7 @@ class Main(QMainWindow):
         self.s_lan.toggled.connect(self.lan_toggled)
         hint = QLabel('Off until you turn it on. The window and the API stay on 127.0.0.1. The peer port is TCP 8766, and discovery is UDP 8767, local network only. If the other machine cannot see this one, allow those in the firewall. Do not open them to the internet. Both machines must enter the same pairing code and add each other.')
         hint.setWordWrap(True); lv.addWidget(self.s_lan); lv.addWidget(hint); v.addWidget(wrap_box(lan))
-        v.addWidget(wrap_box(self.build_meko_box()))
+        v.addWidget(wrap_box(self.build_privmem_box()))
         row = QHBoxLayout()
         for text, fn in (('Save && restart service', self.save_settings), ('Start service', lambda: self.svc('start')), ('Restart service', lambda: self.svc('restart')), ('View log', self.show_log), ('Check dependencies', self.check_deps)):
             b = QPushButton(text.replace('&&', '&')); b.clicked.connect(fn); row.addWidget(b)
@@ -1422,121 +1422,248 @@ class Main(QMainWindow):
         w.setMinimumWidth(0)
         self.tabs.addTab(sc, 'Settings'); self.load_settings()
 
-    # ---- 3.0.1 Meko mode (optional, off by default)
-    def build_meko_box(self):
-        g = QGroupBox('Meko shared memory (optional, off by default)')
+    # ---- 3.1.0 Private Shared Memory (optional, off by default, end-to-end encrypted)
+    def build_privmem_box(self):
+        g = QGroupBox('Private Shared Memory (optional, off by default)')
         mv = QVBoxLayout(g)
-        self.mk_on = QCheckBox('Turn on Meko mode: sync chats, memory notes, coding jobs and decision traces to my Meko datapack')
-        self.mk_on.toggled.connect(self.meko_toggled)
-        mv.addWidget(self.mk_on)
-        about = QLabel('Off = AIME stays 100% offline and nothing leaves this computer. On = before each chat reply AIME runs one Meko context search '
-                       '(memories, knowledge base, past chats) and adds what it finds to the prompt. After each reply it saves the turn, '
-                       'why the router picked that model, and the token counts. Saved memory notes become Meko memories. Finished coding jobs '
-                       'save their report and changed files as artifacts. No connection? Writes wait on this computer and are sent later. '
-                       'Get a free key at mekodata.ai.')
+        self.pm_on = QCheckBox('Turn on Private Shared Memory: sync my memory between my own AIME computers, end-to-end encrypted')
+        self.pm_on.toggled.connect(self.pm_toggled)
+        mv.addWidget(self.pm_on)
+        about = QLabel('Off = AIME is 100% local and makes zero network calls for memory. On = your saved facts, preferences, memory notes and '
+                       'short project summaries are encrypted on this computer (AES-256-GCM) before they leave it, and only your own computers '
+                       'signed in to your AIME Sync Account can read them, on any network. The sync server stores only scrambled data. '
+                       'It never sees your passphrase, your keys or your memories.')
         about.setWordWrap(True); mv.addWidget(about)
         f = QFormLayout()
-        self.mk_key = QLineEdit(); self.mk_key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.mk_key.setPlaceholderText('Paste your Meko API key (mko_...). Stored on this computer only, file mode 600.')
-        self.mk_pack = QLineEdit(); self.mk_pack.setPlaceholderText('AIME')
-        f.addRow('Meko API key', self.mk_key); f.addRow('Datapack name', self.mk_pack); mv.addLayout(f)
+        self.pm_user = QLineEdit(); self.pm_user.setPlaceholderText('Pick a username (3-32 letters, numbers, . _ -)')
+        self.pm_pass = QLineEdit(); self.pm_pass.setEchoMode(QLineEdit.EchoMode.Password)
+        self.pm_pass.setPlaceholderText('Passphrase: 12+ characters. Four or five random words work well.')
+        self.pm_remember = QCheckBox('Remember on this machine (stay unlocked after a restart; key file is private to you, mode 600)')
+        f.addRow('Username', self.pm_user); f.addRow('Passphrase', self.pm_pass); f.addRow('', self.pm_remember); mv.addLayout(f)
+        self.pm_acct_row = QHBoxLayout()
+        self.pm_btns = {}
+        for key, text, fn in (('create', 'Create Account', self.pm_create), ('signin', 'Sign In', self.pm_signin), ('unlock', 'Unlock', self.pm_unlock),
+                              ('recover', 'Use Recovery Key…', self.pm_recover), ('signout', 'Sign Out', self.pm_signout)):
+            b = QPushButton(text); b.clicked.connect(fn); self.pm_acct_row.addWidget(b); self.pm_btns[key] = b
+        self.pm_acct_row.addStretch(1); mv.addLayout(self.pm_acct_row)
         row = QHBoxLayout()
-        for text, fn in (('Save Meko settings', self.meko_save), ('Test connection', self.meko_test), ('Send waiting items', self.meko_flush), ('Add a document to Meko knowledge…', self.meko_upload), ('Forget key', self.meko_forget)):
-            b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
+        for key, text, fn in (('sync', 'Sync Now', self.pm_sync), ('devices', 'Linked Devices…', self.pm_devices), ('items', 'Synced Memories…', self.pm_items),
+                              ('passphrase', 'Change Passphrase…', self.pm_change_pass), ('delete', 'Delete Account…', self.pm_delete)):
+            b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b); self.pm_btns[key] = b
         row.addStretch(1); mv.addLayout(row)
         rem = QHBoxLayout()
-        self.mk_fact = QLineEdit(); self.mk_fact.setPlaceholderText('Something AIME should always know, e.g. My truck is a white 2021 Ford F150')
-        self.mk_fact.returnPressed.connect(self.meko_remember)
-        b = QPushButton('Remember this'); b.clicked.connect(self.meko_remember)
-        rem.addWidget(self.mk_fact, 1); rem.addWidget(b); mv.addLayout(rem)
-        auto = QLabel('With Meko mode on, normal chats save to Meko automatically. You can also type "Remember ..." in chat.')
-        auto.setWordWrap(True); mv.addWidget(auto)
-        self.mk_status = QLabel('Meko mode is off.'); self.mk_status.setWordWrap(True); mv.addWidget(self.mk_status)
-        QTimer.singleShot(1500, self.meko_refresh)
+        self.pm_fact = QLineEdit(); self.pm_fact.setPlaceholderText('Something AIME should always know, e.g. My truck is a white 2021 Ford F150')
+        self.pm_fact.returnPressed.connect(self.pm_remember_fact)
+        b = QPushButton('Remember this'); b.clicked.connect(self.pm_remember_fact)
+        rem.addWidget(self.pm_fact, 1); rem.addWidget(b); mv.addLayout(rem)
+        hint = QLabel('You can also type "Remember ..." in chat. Facts always save on this computer; with Private Shared Memory on they also reach your other computers.')
+        hint.setWordWrap(True); mv.addWidget(hint)
+        self.pm_status = QLabel('🔒 Local only: Private Shared Memory is off. Nothing leaves this computer.'); self.pm_status.setWordWrap(True)
+        self.pm_status.setTextFormat(Qt.TextFormat.PlainText)   # facts and server messages are shown as text, never as rich text/HTML
+        mv.addWidget(self.pm_status)
+        QTimer.singleShot(1500, self.pm_refresh)
         return g
 
-    def meko_show(self, st, extra=''):
-        if not isinstance(st, dict):
-            self.mk_status.setText(extra or 'The AIME service is not answering. Start it, then try again.'); return
-        if st.get('error'):
-            self.mk_status.setText('Meko: ' + str(st.get('error'))[:300]); return
-        on = st.get('enabled'); key = st.get('hasKey')
-        bits = ['Meko mode is ' + ('ON' if on else 'off') + '.', 'Key saved.' if key else 'No key saved yet.', 'Datapack: ' + str(st.get('datapack') or 'AIME') + '.']
-        if on and key:
-            if st.get('ok') is True: bits.append('Connected. %s calls, %s context searches, %s items saved, about %s tokens saved by shared context.' % (st.get('calls', 0), st.get('reads', 0), st.get('writes', 0), st.get('tokensSaved', 0)))
-            if st.get('lastError'): bits.append('Last problem: ' + str(st.get('lastError'))[:200])
-            if st.get('queued'): bits.append('%s items are waiting to be sent.' % st.get('queued'))
-            if st.get('quota'): bits.append('The Meko Free plan limit was reached; AIME keeps working offline.')
-            ls = st.get('lastSearch') or {}
-            if ls:
-                raw = ls.get('raw') or {}
-                bits.append('Last search "%s": found %s memories, %s past chats, %s documents; used %s%s%s.' % (str(ls.get('query') or '')[:40], raw.get('memory', 0), raw.get('conversation', 0), raw.get('knowledge', 0), ls.get('used', 0), ' (wide search)' if ls.get('wide') else '', ('; problem: ' + str(ls.get('error'))[:120]) if ls.get('error') else ''))
-        if hasattr(self, 'mk_on'):
-            self.mk_on.blockSignals(True); self.mk_on.setChecked(bool(on)); self.mk_on.blockSignals(False)
-            if not self.mk_pack.text().strip(): self.mk_pack.setText(str(st.get('datapack') or 'AIME'))
-        self.mk_status.setText(' '.join(bits) + ((' ' + extra) if extra else ''))
-
-    def meko_call(self, method, path, body=None, timeout=8):
+    def pm_call(self, method, path, body=None, timeout=60):
         try: return http(method, path, body, timeout=timeout)
         except Exception as e:
-            msg = str(e)
-            if 'mko_' in msg: msg = 'request failed'
-            return {'error': msg[:300] or 'The AIME service is not answering.'}
+            return {'error': (str(e) or 'The AIME service is not answering.')[:300]}
 
-    def meko_toggled(self, on):
-        # 3.0.2: the switch saves and applies at once
-        body = {'enabled': bool(on), 'datapack': self.mk_pack.text().strip() or 'AIME'}
-        key = self.mk_key.text().strip()
-        if key: body['key'] = key
-        st = self.meko_call('POST', '/api/meko', body)
-        self.mk_key.clear()
+    def pm_show(self, st, extra=''):
+        if not isinstance(st, dict):
+            self.pm_status.setText(extra or 'The AIME service is not answering. Start it, then try again.'); return
+        if st.get('error'):
+            self.pm_status.setText('Private Shared Memory: ' + str(st.get('error'))[:300]); return
+        on, signed, unlocked = bool(st.get('enabled')), bool(st.get('signedIn')), bool(st.get('unlocked'))
+        self._pm_state = st
+        if hasattr(self, 'pm_on'):
+            self.pm_on.blockSignals(True); self.pm_on.setChecked(on); self.pm_on.blockSignals(False)
+            if signed and st.get('username'): self.pm_user.setText(str(st.get('username')))
+            vis = {'create': on and not signed, 'signin': on and not signed, 'recover': on and not signed, 'unlock': on and signed and not unlocked,
+                   'signout': on and signed, 'sync': on and signed and unlocked, 'devices': on and signed and unlocked, 'items': on and signed and unlocked,
+                   'passphrase': on and signed and unlocked, 'delete': on and signed}
+            for k, b in self.pm_btns.items(): b.setVisible(bool(vis.get(k)))
+            self.pm_user.setEnabled(on and not signed); self.pm_pass.setVisible(on and (not signed or not unlocked)); self.pm_remember.setVisible(on and (not signed or not unlocked))
+        if not on:
+            bits = ['🔒 Local only: Private Shared Memory is off. Nothing leaves this computer.']
+            if signed: bits.append('Still signed in as %s; turn it back on to sync.' % st.get('username'))
+        elif not signed:
+            bits = ['Private Shared Memory is ON. Create an AIME Sync Account, or sign in to the one you made on another computer.']
+        elif not unlocked:
+            bits = ['Signed in as %s, but locked. Enter your passphrase and press Unlock.' % st.get('username')]
+        else:
+            ls = st.get('lastSync') or 0
+            when = time.strftime('%b %d, %I:%M %p', time.localtime(ls / 1000)) if ls else 'not yet'
+            bits = ['🔐 Signed in as %s. Last synced: %s. %s memories here, %s encrypted items on the server.' % (st.get('username'), when, st.get('items', 0), st.get('encryptedItems', 0))]
+            if st.get('remembered'): bits.append('Remembered on this machine.')
+            if st.get('waiting'): bits.append('%s items are waiting to sync.' % st.get('waiting'))
+            if st.get('lastError'): bits.append('Last problem: ' + str(st.get('lastError'))[:200])
+            if st.get('rejected') or st.get('rollbacks'): bits.append('%s damaged or replayed items from the server were rejected and not used.' % ((st.get('rejected') or 0) + (st.get('rollbacks') or 0)))
+        self.pm_status.setText(' '.join(bits) + ((' ' + extra) if extra else ''))
+
+    def pm_refresh(self):
+        self.pm_show(self.pm_call('GET', '/api/privmem', timeout=8))
+
+    def pm_toggled(self, on):
+        st = self.pm_call('POST', '/api/privmem', {'enabled': bool(on)}, timeout=8)
         extra = ''
         if isinstance(st, dict) and not st.get('error'):
-            extra = 'Meko mode is on and saved.' if on else 'Meko mode is off and saved. Nothing leaves this computer.'
-            if on and not st.get('hasKey'): extra = 'Paste your Meko API key above, then press Save Meko settings.'
-        self.meko_show(st, extra)
+            extra = '' if on else 'Saved. AIME is local only again.'
+        self.pm_show(st, extra)
 
-    def meko_remember(self):
-        t = self.mk_fact.text().strip()
+    def pm_creds(self):
+        u, p = self.pm_user.text().strip(), self.pm_pass.text()
+        if not u or not p:
+            self.pm_status.setText('Enter your username and passphrase first.'); return None
+        return u, p
+
+    def pm_busy(self, text):
+        self.pm_status.setText(text); QApplication.processEvents()
+
+    def pm_create(self):
+        c = self.pm_creds()
+        if not c: return
+        again, ok = QInputDialog.getText(self, 'Create AIME Sync Account', 'Type the passphrase again to confirm:', QLineEdit.EchoMode.Password)
+        if not ok: return
+        if again != c[1]:
+            self.pm_status.setText('The two passphrases do not match.'); return
+        self.pm_busy('Creating your account and keys on this computer…')
+        r = self.pm_call('POST', '/api/privmem/register', {'username': c[0], 'passphrase': c[1], 'remember': self.pm_remember.isChecked()})
+        self.pm_pass.clear()
+        if isinstance(r, dict) and r.get('recoveryKey'):
+            self.pm_show_recovery(r['recoveryKey'])
+            self.pm_show(r.get('status') or {}, 'Account created.')
+        else: self.pm_show(r)
+
+    def pm_show_recovery(self, key):
+        d = QDialog(self); d.setWindowTitle('Your recovery key'); v = QVBoxLayout(d)
+        msg = QLabel('This is the ONLY way back in if you forget your passphrase. AIME shows it once and never stores it. '
+                     'Write it down or save it somewhere safe and offline. Anyone with this key and your username can read your memories.')
+        msg.setWordWrap(True); v.addWidget(msg)
+        box = QLineEdit(key); box.setReadOnly(True); f = box.font(); f.setFamily('monospace'); f.setPointSize(f.pointSize() + 1); box.setFont(f); box.setMinimumWidth(560); v.addWidget(box)
+        row = QHBoxLayout(); cp = QPushButton('Copy'); cp.clicked.connect(lambda: QApplication.clipboard().setText(key)); row.addWidget(cp)
+        done = QPushButton('I saved it'); done.clicked.connect(d.accept); row.addStretch(1); row.addWidget(done); v.addLayout(row)
+        d.exec()
+        try:
+            if QApplication.clipboard().text() == key: QApplication.clipboard().clear()
+        except Exception: pass
+
+    def pm_signin(self):
+        c = self.pm_creds()
+        if not c: return
+        self.pm_busy('Signing in. Your passphrase is turned into keys on this computer…')
+        r = self.pm_call('POST', '/api/privmem/login', {'username': c[0], 'passphrase': c[1], 'remember': self.pm_remember.isChecked()})
+        self.pm_pass.clear(); self.pm_show(r, 'Signed in and synced.' if isinstance(r, dict) and not r.get('error') else '')
+
+    def pm_unlock(self):
+        p = self.pm_pass.text()
+        if not p:
+            self.pm_status.setText('Enter your passphrase, then press Unlock.'); return
+        self.pm_busy('Unlocking on this computer…')
+        r = self.pm_call('POST', '/api/privmem/unlock', {'passphrase': p, 'remember': self.pm_remember.isChecked()})
+        self.pm_pass.clear(); self.pm_show(r, 'Unlocked.' if isinstance(r, dict) and not r.get('error') else '')
+
+    def pm_recover(self):
+        u = self.pm_user.text().strip()
+        if not u:
+            self.pm_status.setText('Enter your username first.'); return
+        key, ok = QInputDialog.getText(self, 'Use Recovery Key', 'Recovery key (11 groups of 5):')
+        if not ok or not key.strip(): return
+        new, ok = QInputDialog.getText(self, 'Use Recovery Key', 'New passphrase (12+ characters):', QLineEdit.EchoMode.Password)
+        if not ok or not new: return
+        again, ok = QInputDialog.getText(self, 'Use Recovery Key', 'New passphrase again:', QLineEdit.EchoMode.Password)
+        if not ok: return
+        if again != new:
+            self.pm_status.setText('The two passphrases do not match.'); return
+        self.pm_busy('Recovering your account…')
+        r = self.pm_call('POST', '/api/privmem/recover', {'username': u, 'recoveryKey': key.strip(), 'newPassphrase': new, 'remember': self.pm_remember.isChecked()})
+        self.pm_show(r, 'Recovered. Your new passphrase is set, and your other computers were signed out. Sign them in again with the new passphrase.' if isinstance(r, dict) and not r.get('error') else '')
+
+    def pm_signout(self):
+        if QMessageBox.question(self, 'AIME', 'Sign out of your AIME Sync Account on this computer? The encrypted copy and key on this computer are erased. Your memories stay in your account for your other computers.') != QMessageBox.StandardButton.Yes: return
+        self.pm_show(self.pm_call('POST', '/api/privmem/logout', {}), 'Signed out on this computer.')
+
+    def pm_sync(self):
+        self.pm_busy('Syncing…')
+        r = self.pm_call('POST', '/api/privmem/sync', {})
+        if isinstance(r, dict) and 'status' in r: self.pm_show(r['status'], 'Sync done.')
+        else: self.pm_show(r)
+
+    def pm_remember_fact(self):
+        t = self.pm_fact.text().strip()
         if not t: return
-        r = self.meko_call('POST', '/api/meko/remember', {'text': t}, timeout=30)
+        r = self.pm_call('POST', '/api/privmem/remember', {'text': t}, timeout=30)
         if isinstance(r, dict) and r.get('reply'):
-            self.mk_fact.clear(); self.meko_show(r.get('status') or {}, r['reply'])
-        else: self.meko_show(r)
+            self.pm_fact.clear(); self.pm_show(r.get('status') or {}, r['reply'])
+        else: self.pm_show(r)
 
-    def meko_refresh(self):
-        self.meko_show(self.meko_call('GET', '/api/meko'))
+    def pm_devices(self):
+        r = self.pm_call('POST', '/api/privmem/devices', {})
+        if not isinstance(r, dict) or r.get('error'): self.pm_show(r); return
+        d = QDialog(self); d.setWindowTitle('Linked devices'); v = QVBoxLayout(d)
+        v.addWidget(QLabel('Computers signed in to your AIME Sync Account. Device names are encrypted; only your computers can read them.'))
+        t = QTableWidget(0, 3); t.setHorizontalHeaderLabels(['Device', 'Last seen', '']); t.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        t.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers); t.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        devs = r.get('devices') or []
+        for dv in devs:
+            i = t.rowCount(); t.insertRow(i)
+            t.setItem(i, 0, QTableWidgetItem(str(dv.get('name')) + ('  (this computer)' if dv.get('current') else '')))
+            t.setItem(i, 1, QTableWidgetItem(time.strftime('%b %d %Y, %I:%M %p', time.localtime(int(dv.get('lastSeen') or 0)))))
+            t.setItem(i, 2, QTableWidgetItem('this one' if dv.get('current') else ''))
+        v.addWidget(t)
+        row = QHBoxLayout(); rv = QPushButton('Revoke Selected Device'); close = QPushButton('Close'); close.clicked.connect(d.accept)
+        def revoke():
+            rows = t.selectionModel().selectedRows()
+            if not rows: return
+            dv = devs[rows[0].row()]
+            ask = 'Revoke %s? It is signed out and erases its local copy the next time it syncs.' % dv.get('name')
+            if dv.get('current'): ask = 'Revoke THIS computer? That signs it out now.'
+            if QMessageBox.question(d, 'AIME', ask) != QMessageBox.StandardButton.Yes: return
+            x = self.pm_call('POST', '/api/privmem/revoke', {'deviceId': dv.get('deviceId')})
+            if isinstance(x, dict) and not x.get('error'):
+                t.removeRow(rows[0].row()); devs.pop(rows[0].row()); self.pm_show(x.get('status') or {}, 'Device revoked.')
+                if x.get('self'): d.accept()
+            else: QMessageBox.warning(d, 'AIME', str((x or {}).get('error') or 'Revoke failed.'))
+        rv.clicked.connect(revoke); row.addWidget(rv); row.addStretch(1); row.addWidget(close); v.addLayout(row)
+        d.resize(620, 360); d.exec()
 
-    def meko_save(self):
-        body = {'enabled': bool(self.mk_on.isChecked()), 'datapack': self.mk_pack.text().strip() or 'AIME'}
-        key = self.mk_key.text().strip()
-        if key: body['key'] = key
-        st = self.meko_call('POST', '/api/meko', body)
-        self.mk_key.clear()
-        self.meko_show(st, 'Saved.' if isinstance(st, dict) and not st.get('error') else '')
+    def pm_items(self):
+        r = self.pm_call('POST', '/api/privmem/items', {})
+        if not isinstance(r, dict) or r.get('error'): self.pm_show(r); return
+        d = QDialog(self); d.setWindowTitle('Synced memories'); v = QVBoxLayout(d)
+        v.addWidget(QLabel('Decrypted on this computer only. Forget removes an item from all your computers.'))
+        lst = QListWidget(); items = r.get('items') or []
+        for it in items: lst.addItem('[%s] %s' % (it.get('kind'), str(it.get('text'))[:300]))
+        v.addWidget(lst)
+        row = QHBoxLayout(); fg = QPushButton('Forget Selected'); close = QPushButton('Close'); close.clicked.connect(d.accept)
+        def forget():
+            i = lst.currentRow()
+            if i < 0: return
+            x = self.pm_call('POST', '/api/privmem/forget', {'id': items[i].get('id')})
+            if isinstance(x, dict) and x.get('forgotten'): lst.takeItem(i); items.pop(i); self.pm_show(x.get('status') or {}, 'Forgotten everywhere.')
+        fg.clicked.connect(forget); row.addWidget(fg); row.addStretch(1); row.addWidget(close); v.addLayout(row)
+        d.resize(680, 420); d.exec()
 
-    def meko_test(self):
-        self.mk_status.setText('Testing the Meko connection…'); QApplication.processEvents()
-        r = self.meko_call('POST', '/api/meko/test', {}, timeout=40)
-        if isinstance(r, dict) and r.get('ok'):
-            self.meko_show(r.get('status') or {}, 'Test passed: datapack "%s" is ready.' % r.get('datapack', 'AIME'))
-        else: self.meko_show(r)
+    def pm_change_pass(self):
+        cur, ok = QInputDialog.getText(self, 'Change Passphrase', 'Current passphrase:', QLineEdit.EchoMode.Password)
+        if not ok or not cur: return
+        new, ok = QInputDialog.getText(self, 'Change Passphrase', 'New passphrase (12+ characters):', QLineEdit.EchoMode.Password)
+        if not ok or not new: return
+        again, ok = QInputDialog.getText(self, 'Change Passphrase', 'New passphrase again:', QLineEdit.EchoMode.Password)
+        if not ok: return
+        if again != new: self.pm_status.setText('The two passphrases do not match.'); return
+        others = QMessageBox.question(self, 'AIME', 'Also sign out all your other computers?') == QMessageBox.StandardButton.Yes
+        self.pm_busy('Changing your passphrase…')
+        r = self.pm_call('POST', '/api/privmem/passphrase', {'current': cur, 'next': new, 'revokeOthers': others})
+        self.pm_show(r, 'Passphrase changed.' if isinstance(r, dict) and not r.get('error') else '')
 
-    def meko_flush(self):
-        r = self.meko_call('POST', '/api/meko/flush', {}, timeout=60)
-        if isinstance(r, dict) and 'sent' in r: self.meko_show(r.get('status') or {}, 'Sent %s waiting items.' % (r.get('sent') or 0))
-        else: self.meko_show(r)
-
-    def meko_upload(self):
-        fn, _ = QFileDialog.getOpenFileName(self, 'Add a document to Meko knowledge', os.path.expanduser('~'), 'Documents (*.pdf *.txt *.md *.json *.csv *.xml *.html *.htm)')
-        if not fn: return
-        r = self.meko_call('POST', '/api/meko/upload', {'file': fn}, timeout=120)
-        if isinstance(r, dict) and r.get('name'): self.meko_show(self.meko_call('GET', '/api/meko'), 'Uploaded %s. Meko indexes it in the background; it shows up in searches in a few minutes.' % r['name'])
-        else: self.meko_show(r)
-
-    def meko_forget(self):
-        st = self.meko_call('POST', '/api/meko', {'forgetKey': True, 'enabled': False})
-        self.meko_show(st, 'Key deleted from this computer. Meko mode is off.')
+    def pm_delete(self):
+        if QMessageBox.question(self, 'AIME', 'Delete your AIME Sync Account and every encrypted memory on the server? Your computers keep their own local memory notes. This cannot be undone.') != QMessageBox.StandardButton.Yes: return
+        p, ok = QInputDialog.getText(self, 'Delete Account', 'Type your passphrase to confirm:', QLineEdit.EchoMode.Password)
+        if not ok or not p: return
+        self.pm_busy('Deleting your account…')
+        r = self.pm_call('POST', '/api/privmem/delete-account', {'passphrase': p})
+        self.pm_show(r, 'Account deleted. Nothing of it is left on the server.' if isinstance(r, dict) and not r.get('error') else '')
 
     def load_settings(self):
         try: c = read_cfg()

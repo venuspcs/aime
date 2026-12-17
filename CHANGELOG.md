@@ -4,6 +4,24 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.1.0 (2026-12-17)
+
+**AIME's memory now follows you to every computer you own, and nobody else can read it.** Turn on Private Shared Memory, create an AIME Sync Account, and sign in on your other AIME computers, on any network. What you tell her to remember on one shows up on all of them.
+
+#### Private Shared Memory (optional, off by default)
+- **Your own sync account.** A username and a strong passphrase, with a one-time recovery key. Sign in on as many as 10 computers.
+- **End-to-end encrypted.** Facts, preferences, memory notes, short project summaries and deletes are encrypted on your computer with AES-256-GCM (a fresh random nonce for every write, bound to your account, the record and its version) before upload. The passphrase becomes keys on your computer (scrypt N=2^17, then HKDF into separate sign-in and encryption keys). The server only stores ciphertext, random ids and keyed hashes: no usernames, no passphrases, no keys, no IP addresses.
+- **Delta sync.** Only changes move, in order, with conflict handling (the newest edit wins on every computer) and protection against a server replaying old versions.
+- **Settings.** On/off switch, Create Account, Sign In, Unlock, Use Recovery Key, Sign Out, Sync Now, Linked Devices with Revoke, Synced Memories with Forget, Change Passphrase and Delete Account, plus last-synced time and item counts. Off shows "Local only".
+- **Remember on this machine** keeps the computer unlocked after a restart (key file mode 600 in AIME's data folder). Without it, AIME asks for the passphrase once after each restart and unlocks on the computer, with no network call.
+- **Server code is public** in `server/private-memory` (Cloudflare Worker + D1), with its own tests.
+
+#### Removed
+- The third-party cloud memory option from 3.0.1 and 3.0.2, its API key setting and its client. On first start, 3.1.0 removes the leftover key file and offline outbox that option kept on your computer.
+
+#### Security
+- A full security review of the new sync code (crypto, sessions, rate limits, SQL, local key storage, offline privacy) before release; every finding fixed and re-tested.
+
 ## 3.0.2 (2026-12-16)
 
 **AIME now remembers what you tell her, and actually uses it.** Say "Remember my truck is a white 2021 Ford F150" and she saves it and tells you so. Ask "what truck do I have" in any chat, on any of your machines, and the answer comes straight back.

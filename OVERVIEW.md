@@ -20,6 +20,7 @@ AIME (say "Amy") is free, offline AI for your own computer. She chats, writes an
 
 | Version | Released | Summary |
 | --- | --- | --- |
+| 3.1.0 | Dec 17, 2026 | Private Shared Memory: optional, end-to-end encrypted memory across all your own computers with an AIME Sync Account, linked devices and revoke, recovery key |
 | 3.0.2 | Dec 16, 2026 | Optional Meko mode: one shared memory for all your AIMEs. "Remember ..." in chat, recall in any chat, New chat button, instant Meko switch |
 | 3.0.0 | Dec 14, 2026 | Library with full ZIM browsing, offline maps, local images, bots and Team, linked computers on x86_64 and ARM64 |
 | 2.0.3 | Dec 12, 2026 | First public AIME 2.0: coding jobs from chat, AIME checks her own work, peer model handoff |

@@ -1,0 +1,20 @@
+name = "aime-private-memory"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[observability]
+enabled = false
+
+[triggers]
+crons = ["17 9 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aime-private-memory"
+database_id = "<your D1 database id>"
+
+[[ratelimits]]
+name = "RL"
+namespace_id = "1702"
+simple = { limit = 60, period = 60 }
