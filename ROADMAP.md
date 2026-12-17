@@ -19,9 +19,9 @@ Small updates on top of 3.0.0, with each one tested before it ships.
 - Polish for the Library, linked computers, maps, images, bots and Team.
 - The same design everywhere: an About page that opens first, a Donate section, and a Donate button that is always in the bottom right corner.
 
-## Next: AIME for Windows (January 2027)
+## AIME for Windows
 
-Right after Cyberdeck OS 2.0, AIME comes to Windows. From then on, every release goes out for Linux and Windows together, on both x86-64 and ARM64.
+AIME 3.1.0 shipped for Windows x64 on December 17, 2026, as a native desktop app with a per-user installer. Windows on ARM64 is next. From then on, every release goes out for Linux and Windows together, on both x86-64 and ARM64.
 
 ## Cyberdeck OS 2.0
 

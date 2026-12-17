@@ -6,6 +6,19 @@ This history is taken from the published GitHub releases, the AIME changelog and
 
 ## 3.1.0 (2026-12-17)
 
+#### Windows x64: native desktop app (added December 17, 2026)
+- **Native Windows app.** AIME 3.1.0 now runs natively on 64-bit Windows (Intel/AMD), with the same PyQt6 desktop window as on Linux: About and Donate, Home chat, Bots, Hardware, Jobs, Library, Local AI, Memory, Models, Peers, Projects and Settings.
+- **Per-user installer, no admin.** `AIME-3.1.0-win-x64.msi` installs to `%LOCALAPPDATA%\AIME` with no administrator rights and no UAC prompt, adds Desktop and Start Menu shortcuts, and shows up in Installed apps. A `.zip` with `Install-AIME.cmd` is offered too.
+- **Local models.** The Vulkan llama.cpp engine is bundled, and Ollama is supported (install it for your user).
+- **Local voice.** Speech output, speech input and the "hey jarvis" wake word install per user from inside the app.
+- **LAN peers.** Pair with AIME on other computers over TCP 8766 / UDP 8767 with the same pairing code.
+- **Private Shared Memory** works on Windows, off by default.
+- **Windows hardware.** About shows the CPU, GPU, RAM, page file, drives and temperatures on Windows; Library's Fast drives detects NVMe drives.
+- **Updates.** About > Check for updates can install a newer per-user MSI after checking its SHA-256, and keeps the previous installer for rollback.
+- **Security.** Local API over a per-user named pipe with an HMAC handshake, a per-user sign-in token on every API route, child processes hidden, system tools called by full path, add-on downloads pinned by SHA-256. Full security audit before release; every finding fixed.
+- **Not on Windows in 3.1.0:** agent (coding) jobs (Linux sandbox), the Ask Cyberdeck helper, the systemd service, and a few Linux-only Local AI tools.
+- The Windows files are not code-signed yet, so SmartScreen may warn on first run; check `SHA256SUMS.txt`.
+
 **AIME's memory now follows you to every computer you own, and nobody else can read it.** Turn on Private Shared Memory, create an AIME Sync Account, and sign in on your other AIME computers, on any network. What you tell her to remember on one shows up on all of them.
 
 #### Private Shared Memory (optional, off by default)

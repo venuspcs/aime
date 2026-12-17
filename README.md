@@ -4,7 +4,7 @@
 
 Built by a disabled Navy veteran. Free and open source.
 
-**Current version: AIME 3.1.0** (released December 17, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi).
+**Current version: AIME 3.1.0** (released December 17, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
 
 [Download AIME 3.1.0](https://github.com/venuspcs/aime/releases/tag/v3.1.0) · [Watch the AIME 3.1.0 demo](https://youtu.be/HMmX4LKE3-I) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -109,9 +109,42 @@ Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.
 
 Older versions: [all releases](https://github.com/venuspcs/aime/releases). AIME 2.x and earlier are on the [cyberdeck-os releases page](https://github.com/venuspcs/cyberdeck-os/releases).
 
-## Windows: coming January 2027
+## Install on Windows (x64)
 
-AIME for Windows is coming in January 2027, for both x86-64 and ARM64. From then on, every AIME release goes out for Linux and Windows together. See the [roadmap](ROADMAP.md).
+AIME 3.1.0 is a native Windows desktop app: the same PyQt6 window as on Linux, with AIME's bundled Vulkan llama.cpp engine and support for Ollama. It runs on 64-bit Windows (Intel/AMD). It installs for your user only, needs no administrator rights and shows no UAC prompt.
+
+1. Download from the [AIME 3.1.0 release](https://github.com/venuspcs/aime/releases/tag/v3.1.0), plus `SHA256SUMS.txt`:
+   - `AIME-3.1.0-win-x64.msi` (recommended, about 307 MB)
+   - `AIME-3.1.0-win-x64.zip` (about 290 MB), if you prefer not to use an installer
+2. Check the download in PowerShell (compare the result with `SHA256SUMS.txt`):
+   ```powershell
+   Get-FileHash .\AIME-3.1.0-win-x64.msi -Algorithm SHA256
+   ```
+   or in Command Prompt: `certutil -hashfile AIME-3.1.0-win-x64.msi SHA256`
+3. Install:
+   - **MSI (recommended):** double-click `AIME-3.1.0-win-x64.msi`. AIME goes to `%LOCALAPPDATA%\AIME`, with shortcuts on the Desktop and in the Start Menu, and an entry in **Settings > Apps > Installed apps**.
+   - **ZIP:** unzip `AIME-3.1.0-win-x64.zip` anywhere and double-click `Install-AIME.cmd` (no administrator needed).
+4. Open **AIME** from the Desktop or Start Menu.
+
+Checksums:
+
+```
+678f766a3daf112f8f425943fe6609029b9f063bc9ba64c5a34a68cfe2358b54  AIME-3.1.0-win-x64.msi
+6459ad980ec17eda26f5a144428ea8f46701c0dbccfda4c966d59eb29c51e5a6  AIME-3.1.0-win-x64.zip
+```
+
+Good to know on Windows:
+
+- **SmartScreen:** the Windows files are not code-signed yet, so Windows SmartScreen may warn on first run. Check the SHA-256 first, then choose **More info > Run anyway** if it matches.
+- **Local models:** install Ollama for your user with `winget install --id Ollama.Ollama --scope user`, or let AIME use her bundled llama.cpp engine.
+- **Voice:** the local voice stack (speaking answers, speech input and the "hey jarvis" wake word) installs from inside the app, for your user only, after you agree.
+- **Peers:** linked computers pair over TCP 8766 / UDP 8767. If another machine cannot see this one, allow those ports for your Private network in Windows Firewall. Never open them to the internet.
+- **Private Shared Memory** works on Windows too, and is off by default.
+- **Not on Windows in 3.1.0:** agent (coding) jobs, the Ask Cyberdeck helper, and a few Linux-only Local AI tools (VoiceBox, YuE2, FreeVideo, Hermes).
+- **Updates:** **About > Check for updates** can install a newer `-win-x64.msi` after checking its SHA-256.
+- **Uninstall:** **Settings > Apps > Installed apps > AIME > Uninstall**. Your settings, memory and projects are kept.
+
+Windows on ARM64 is still to come. See the [roadmap](ROADMAP.md). Details: [`windows/README-WINDOWS.txt`](windows/README-WINDOWS.txt).
 
 ## Build from source
 
@@ -131,6 +164,7 @@ The script stamps the commit, builds with `flatpak-builder`, and writes `AIME-<v
 | `desktop/` | The desktop window (Python, PyQt6) |
 | `gui/` | The web interface served to the window |
 | `flatpak/` | Flatpak manifest, launcher, desktop files and metadata, and `build.sh` |
+| `windows/` | Windows x64 app launcher, per-user MSI definition, install/uninstall scripts, build script and Windows tests |
 | `host/` | Optional host helper package (`aime-priv`) |
 | `assets/` | Icons and fonts |
 | `test/` | Automated tests |
