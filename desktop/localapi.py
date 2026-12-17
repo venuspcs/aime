@@ -3,12 +3,19 @@ from __future__ import annotations
 import json
 import os
 import socket
+import sys
 import urllib.request
 from http.client import HTTPConnection
 from urllib.parse import urlsplit
 
 
+IS_WIN = sys.platform == 'win32'   # 3.1.0: the Windows build uses a named pipe instead of the Unix socket (winplat.py)
+
+
 def runtime_dir():
+    if IS_WIN:
+        import winplat
+        return winplat.runtime_dir()
     return os.environ.get('XDG_RUNTIME_DIR') or os.path.join('/tmp', 'aime-runtime-%s' % os.getuid())
 
 
@@ -24,6 +31,9 @@ def own_dir(path):
 
 def trusted_runtime():
     """The aime folder under the runtime dir, or '' when it is missing or belongs to someone else."""
+    if IS_WIN:
+        import winplat
+        return winplat.trusted_runtime()
     base = runtime_dir()
     folder = os.path.join(base, 'aime')
     if not os.environ.get('XDG_RUNTIME_DIR') and not own_dir(base):
@@ -32,6 +42,8 @@ def trusted_runtime():
 
 
 def socket_path():
+    if IS_WIN:
+        return ''
     folder = trusted_runtime()
     return os.path.join(folder, 'api.sock') if folder else ''
 
@@ -51,6 +63,12 @@ def auth_headers(headers=None):
     """Bearer session token for the local API. External downloads must not use this."""
     hdrs = dict(headers or {})
     if not any(k.lower() == 'authorization' for k in hdrs):
+        if IS_WIN:
+            # 3.1.0 Windows: only to the TCP listener that the pipe-proven AIME process owns (see winplat.tcp_trusted).
+            import winplat
+            port = urlsplit(os.environ.get('AIME_URL', 'http://127.0.0.1:8765')).port or 8765
+            if not winplat.tcp_trusted(port):
+                return hdrs
         tok = session_token()
         if tok:
             hdrs['authorization'] = 'Bearer ' + tok
@@ -92,6 +110,17 @@ class ApiError(urllib.error.HTTPError):
 def request_json(method, url, body=None, headers=None, timeout=5):
     data = None if body is None else json.dumps(body).encode()
     hdrs = auth_headers(headers)
+    if IS_WIN:
+        import winplat
+        pipe = winplat.verified_pipe()
+        if pipe:
+            parts = urlsplit(url)
+            target = (parts.path or '/') + ('?' + parts.query if parts.query else '')
+            send = {k: v for k, v in hdrs.items() if k.lower() != 'authorization'}   # the proven pipe needs no token
+            status, reason, raw = winplat.pipe_request(pipe, method, target, data, send, timeout)
+            if status >= 400:
+                raise ApiError(url, status, reason, error_message(status, reason, raw))
+            return json.loads(raw or b'null')
     sock = socket_path()
     if sock and os.path.exists(sock):
         parts = urlsplit(url)

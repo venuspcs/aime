@@ -11,11 +11,15 @@ stdout : JSON lines  {"ev": ...}   (stdout is re-pointed so library chatter can'
  mic  : parecord/pw-record child process, opened only while listening, while wake word is on, or while speaking with barge-in on.
 """
 import ctypes, json, os, queue, re, shutil, signal, subprocess, sys, threading, time, wave
+IS_WIN = sys.platform == 'win32'
+if IS_WIN:   # 3.1.0: the private voice libraries (pip --target), since the bundled Python ignores PYTHONPATH
+    _vd = os.environ.get('AIME_VOICE_DIR') or os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'AIME')
+    sys.path.insert(0, os.path.join(_vd, 'voice', 'libs'))
 import numpy as np
 
 IPC = os.fdopen(os.dup(1), 'w', buffering=1); os.dup2(2, 1)
 SR = 16000; FRAME = 480                                 # 30 ms @ 16 kHz
-DATA = os.environ.get('AIME_VOICE_DIR') or os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'aime')
+DATA = os.environ.get('AIME_VOICE_DIR') or (os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'AIME') if IS_WIN else os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'aime'))
 WHISPER_DIR = os.path.join(DATA, 'voice', 'whisper')
 
 def _has_onnx(folder):
@@ -51,9 +55,26 @@ def child(cmd, **kw):
     return subprocess.Popen(cmd, preexec_fn=_die_with_parent, start_new_session=True, **kw)
 
 
+class _WinPlayer:
+    # 3.1.0 Windows: PortAudio output stream with the same write/close/wait shape as the paplay child; abort() is instant.
+    def __init__(self, sr):
+        import sounddevice as sd
+        self.s = sd.RawOutputStream(samplerate=sr, channels=1, dtype='int16'); self.s.start(); self.stdin = self
+    def write(self, b): self.s.write(b)
+    def flush(self): pass
+    def close(self): pass
+    def wait(self, timeout=None):
+        try: self.s.stop(); self.s.close()
+        except Exception: pass
+    def abort(self):
+        try: self.s.abort(); self.s.close()
+        except Exception: pass
+
+
 def kill_child(p):
     """TERM first (Flatpak's flatpak-spawn forwards it to the host player), then KILL whatever is left of the group."""
     if not p: return
+    if hasattr(p, 'abort'): p.abort(); return
     for sg, wait in ((signal.SIGTERM, 0.25), (signal.SIGKILL, 1.0)):
         try: os.killpg(p.pid, sg)
         except Exception:
@@ -147,6 +168,16 @@ class Mic:
         if self.on: return
         self.on = True; self.q = queue.Queue()
         if self.rt_test: self.th = threading.Thread(target=self._fake, daemon=True)
+        elif IS_WIN:   # 3.1.0: PortAudio input (WASAPI/MME default device), 30 ms int16 frames like parecord
+            try:
+                import sounddevice as sd
+                dev = None if not device or device == 'default' else device
+                def cb(indata, frames, t, status): self.q.put(np.frombuffer(bytes(indata), np.int16).copy())
+                self.stream = sd.RawInputStream(samplerate=SR, channels=1, dtype='int16', blocksize=FRAME, device=dev, callback=cb); self.stream.start()
+                self.via = 'sounddevice ' + str(sd.query_devices(kind='input').get('name', ''))
+            except Exception as e:
+                emit(ev='error', msg=f'microphone could not open: {e}'); self.on = False
+            return
         else:
             bin = recorder_bin()
             if not bin: emit(ev='error', msg='no microphone recorder (parecord or pw-record) on PATH'); self.on = False; return
@@ -182,6 +213,11 @@ class Mic:
 
     def stop(self):
         self.on = False
+        st = getattr(self, 'stream', None)
+        if st is not None:
+            try: st.stop(); st.close()
+            except Exception: pass
+            self.stream = None
         if self.p:
             try: self.p.terminate(); self.p.wait(1)
             except Exception: self.p.kill()
@@ -244,7 +280,7 @@ class Speaker:
         null = os.environ.get('AIME_VOICE_NULL_PLAY') == '1'
         if not null:
             if self.cancel.is_set(): return
-            self.player = child(['paplay', '--raw', '--format=s16le', f'--rate={sr}', '--channels=1'], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            self.player = _WinPlayer(sr) if IS_WIN else child(['paplay', '--raw', '--format=s16le', f'--rate={sr}', '--channels=1'], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.playing = True; emit(ev='speaking', on=True); saved = []; self.env = []; self.t0 = 0.0; fl = max(1, int(sr * 0.03))
         for chunk in v.synthesize(pron(text), syn_config=sc):
             if self.cancel.is_set(): break
@@ -482,9 +518,13 @@ def main():
         try: w.speaker.stop()
         except Exception: pass
         os._exit(0)
-    for sg in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(sg, bye)
-    _die_with_parent(signal.SIGTERM)                                   # GUI gone (even killed) -> we stop, and our audio children with us
+    for sg in (signal.SIGTERM, signal.SIGINT, getattr(signal, 'SIGHUP', None)):
+        if sg is not None: signal.signal(sg, bye)
+    if not IS_WIN: _die_with_parent(signal.SIGTERM)                    # GUI gone (even killed) -> we stop, and our audio children with us
     def watch():
+        if IS_WIN:   # 3.1.0: Windows does not reparent; wait on the GUI process handle instead
+            k = ctypes.windll.kernel32; h = k.OpenProcess(0x00100000, False, ppid)   # SYNCHRONIZE
+            if h: k.WaitForSingleObject(h, 0xFFFFFFFF); bye()
         while True:
             time.sleep(1)
             if os.getppid() != ppid: bye()

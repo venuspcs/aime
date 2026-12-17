@@ -15,6 +15,15 @@ VOICE_DIR = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.join(os.path
 
 def mic_devices():
     out = ['default']
+    if os.name == 'nt':   # 3.1.0 Windows: input devices from PortAudio, read by the voice Python (only once voice is installed)
+        try:
+            from .voice import deps as vd
+            if os.path.isdir(vd.LIBS):
+                code = vd._py_code("import sounddevice as sd; print('\\n'.join(sorted({d['name'] for d in sd.query_devices() if d['max_input_channels'] > 0})))")
+                p = subprocess.run([vd.PY, '-c', code], capture_output=True, text=True, timeout=8)
+                out += [n.strip() for n in p.stdout.splitlines() if n.strip()]
+        except Exception: pass
+        return out
     if shutil.which('pactl'):
         try:
             for ln in subprocess.run(['pactl', 'list', 'short', 'sources'], capture_output=True, text=True, timeout=3).stdout.splitlines():

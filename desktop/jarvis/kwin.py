@@ -1,5 +1,7 @@
 """Best-effort window placement/keep-above on KDE Wayland (clients cannot position themselves there). Uses KWin's scripting API over D-Bus as the user."""
-import os, shutil, subprocess, tempfile, itertools
+import os, shutil, subprocess, sys, tempfile, itertools
+
+IS_WIN = sys.platform == 'win32'   # 3.1.0: no KWin on Windows; Qt places and pins windows itself there
 
 _n = itertools.count(1)
 
@@ -70,6 +72,7 @@ def block_reason(session=None, platform=None, qdbus_path=None, blocked=None, hos
 
 
 def available():
+    if IS_WIN: return False
     global last_error
     platform = None
     try:
@@ -82,6 +85,7 @@ def available():
 
 
 def _run(js):
+    if IS_WIN: return False
     if not available(): return False
     name = f'aime-{os.getpid()}-{next(_n)}'
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, dir=shared_dir()) as f: f.write(js); path = f.name
@@ -101,6 +105,7 @@ _FOR = 'var l = workspace.windowList ? workspace.windowList() : workspace.client
 
 
 def keep_above(caption, on):
+    if IS_WIN: return False
     return _run(_FOR % (caption, f'w.keepAbove = {"true" if on else "false"};'))
 
 
@@ -108,6 +113,7 @@ ABOVE_SCRIPT = 'aime-mini-keep-above'
 
 
 def pin_above(caption, on):
+    if IS_WIN: return False
     """Keep-above that survives timing: KWin often maps a Qt window only after showEvent, so a one-shot script finds nothing.
     While on, a small script stays loaded in KWin (as the user, AIME's own script name) and pins the window whenever it appears;
     off unloads it and releases the window. Qt's WindowStaysOnTopHint alone is ignored by KWin on Wayland."""
@@ -127,10 +133,12 @@ def pin_above(caption, on):
 
 
 def place(caption, x, y, w, h):
+    if IS_WIN: return False
     return _run(_FOR % (caption, f'w.frameGeometry = Qt.rect({int(x)}, {int(y)}, {int(w)}, {int(h)});'))
 
 
 def load_script(name, js):
+    if IS_WIN: return False
     """Load a script into KWin and keep it loaded (e.g. global hotkeys). Replaces an older copy with the same name.
     The file lives in the Flatpak runtime directory the host can already read. No KWin script package is installed."""
     global last_error
@@ -156,6 +164,7 @@ def load_script(name, js):
 
 
 def unload_script(name):
+    if IS_WIN: return False
     if available():
         q = qdbus()
         try: subprocess.run([q, 'org.kde.KWin', '/Scripting', 'org.kde.kwin.Scripting.unloadScript', name], capture_output=True, timeout=5)
@@ -163,5 +172,6 @@ def unload_script(name):
 
 
 def activate(caption):
+    if IS_WIN: return False
     """Give a window of ours the keyboard focus. Only ever called straight after the user pressed a hotkey that asked for it."""
     return _run(_FOR % (caption, 'workspace.activeWindow = w;'))

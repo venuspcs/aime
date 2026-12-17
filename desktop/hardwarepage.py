@@ -1,6 +1,7 @@
 """AIME 2.8.0 Hardware tab: boards (Arduino/ESP tools, firmware backup), live GPU panel, drive speed test,
 Repair mode (read-only checks + repair tools), GPU compute setup, Ollama, LAN web chat, Ask Cyberdeck and VS Code (Copilot replacement)."""
-import json
+import json, sys
+IS_WIN = sys.platform == 'win32'   # 3.1.0 native Windows
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGroupBox, QLabel, QPushButton, QPlainTextEdit, QLineEdit,
                              QComboBox, QMessageBox, QScrollArea, QFileDialog, QApplication)
@@ -39,7 +40,7 @@ class HardwarePage(QWidget):
         gv.addWidget(QLabel('AIME only backs up firmware. It never flashes a board on its own.')); v.addWidget(g)
 
         g = QGroupBox('GPU (live)'); gv = QVBoxLayout(g); self.gpu = QLabel('…'); gv.addWidget(self.gpu); row = QHBoxLayout()
-        b = QPushButton('Set up GPU compute (CUDA / ROCm)…'); b.clicked.connect(self.compute); row.addWidget(b); row.addStretch(1); gv.addLayout(row); v.addWidget(g)
+        b = QPushButton('GPU drivers for AI (NVIDIA / AMD)…' if IS_WIN else 'Set up GPU compute (CUDA / ROCm)…'); b.clicked.connect(self.compute); row.addWidget(b); row.addStretch(1); gv.addLayout(row); v.addWidget(g)
         self.timer = QTimer(self); self.timer.timeout.connect(self.gpu_tick)
 
         g = QGroupBox('Drive speed test'); gv = QHBoxLayout(g); self.speed_dir = QLineEdit(); self.speed_dir.setPlaceholderText('Folder on the drive to test (blank = AIME save folder)'); gv.addWidget(self.speed_dir, 1)
@@ -59,6 +60,7 @@ class HardwarePage(QWidget):
         self.fw.hide(); gv.addWidget(self.fw); v.addWidget(g)
 
         g = QGroupBox('Ask Cyberdeck (the manual and man pages)'); gv = QHBoxLayout(g); self.ask_q = QLineEdit(); self.ask_q.setPlaceholderText('e.g. how do I repair the boot loader?'); gv.addWidget(self.ask_q, 1); b = QPushButton('Ask'); b.clicked.connect(self.ask); gv.addWidget(b); v.addWidget(g)
+        g.setVisible(not IS_WIN)   # 3.1.0: the Cyberdeck OS manual and man pages are not on Windows
 
         g = QGroupBox('Use AIME in VS Code instead of Copilot'); gv = QHBoxLayout(g); b = QPushButton('Show the settings…'); b.clicked.connect(self.vscode); gv.addWidget(b); gv.addStretch(1); v.addWidget(g)
         if hasattr(main, 'run_bg_http'):   # 2.8.5: Extras (add-ons downloaded in the app)
@@ -72,7 +74,10 @@ class HardwarePage(QWidget):
         fw = (r or {}).get('firewall') or {}; lines = fw.get('lines') or []
         if not lines or fw.get('ufw') == 'inactive': self.fw.hide(); return
         self.fw_line.setText('  ;  '.join(lines) if len(lines) > 1 else lines[0]); self.fw_line.setCursorPosition(0)
-        self.fw_note.setText('Phones and other computers need this firewall rule once (run it in a terminal, then they can open the address above).' + ('' if fw.get('ufw') == 'active' else ' AIME could not tell whether ufw is on; skip this if you do not use it.'))
+        if fw.get('ufw') == 'windows':
+            self.fw_note.setText('Phones and other computers need this Windows Firewall rule once. Open PowerShell as administrator, paste it and press Enter (AIME never asks for admin itself). If Windows already asked to allow node.exe on private networks and you allowed it, skip this.')
+        else:
+            self.fw_note.setText('Phones and other computers need this firewall rule once (run it in a terminal, then they can open the address above).' + ('' if fw.get('ufw') == 'active' else ' AIME could not tell whether ufw is on; skip this if you do not use it.'))
         self.fw.show()
 
     def set_live(self, r, e=None):
@@ -114,6 +119,9 @@ class HardwarePage(QWidget):
 
     def install(self):
         tid = self.tool.currentData()
+        if IS_WIN and tid:   # 3.1.0: AIME does not install tools on Windows; show the one-line command
+            t = next((x for x in getattr(self, '_tools', []) if x['id'] == tid), {})
+            self.say('%s: %s' % (t.get('name', tid), 'already installed.' if t.get('installed') else 'install it yourself in a terminal (no admin): ' + (t.get('manual') or 'see the tool website'))); return
         if tid and QMessageBox.question(self, 'Install', 'Install %s for your user (no sudo)?' % self.tool.currentText()) == QMessageBox.StandardButton.Yes:
             self.call('POST', '/api/hardware/install', {'id': tid, 'consent': True}, timeout=700, done=lambda r: self.say(('Installed.\n' if r.get('ok') else 'Install failed.\n') + (r.get('out', '') + r.get('err', ''))[-3000:]))
 

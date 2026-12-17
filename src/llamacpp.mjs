@@ -2,7 +2,7 @@
 // with the fast-storage plan: memory-mapped weights, MoE experts streamed from NVMe/SSD/Optane with hot experts
 // kept in RAM by the page cache, GPU offload through Vulkan, and prompt caches saved to disk (slot save/restore).
 // Ollama stays the default engine; this one is started on demand and listens on loopback only.
-import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn, spawnSync } from 'node:child_process'; import { randomBytes } from 'node:crypto'
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn, spawnSync } from 'node:child_process'; import { randomBytes } from 'node:crypto'; import { fileURLToPath } from 'node:url'
 
 export const ENGINE_PORT = 8081
 // 2.8.7: optional CUDA engine downloaded in Extras. Used instead of the bundled Vulkan engine when installed; Vulkan stays the fallback.
@@ -16,6 +16,8 @@ export function cudaEnv(bin, env = process.env) {
   return { ...env, LD_LIBRARY_PATH: [...new Set(libs)].join(':') + (env.LD_LIBRARY_PATH ? ':' + env.LD_LIBRARY_PATH : '') }
 }
 export function findBinary(env = process.env) {
+  // 3.1.0 Windows: the Vulkan llama-server bundled in app\engine (the Flatpak bundles /app/bin/llama-server the same way).
+  if (process.platform === 'win32') { const p = env.AIME_LLAMA_SERVER || path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'engine', 'llama-server.exe'); return fs.existsSync(p) ? p : '' }
   for (const p of [env.AIME_LLAMA_SERVER, '/app/bin/llama-server', '/usr/local/bin/llama-server', '/usr/bin/llama-server']) if (p && fs.existsSync(p)) return p
   return ''
 }

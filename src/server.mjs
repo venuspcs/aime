@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // AIME daemon: GUI + OpenAI-compatible API (for Open WebUI) + project/model router + jobs + LAN peers.
+import './winhide.mjs'   // 3.1.0 Windows: no console windows for child processes (no-op on Linux)
 import fs from 'node:fs'; import path from 'node:path'; import { randomUUID, timingSafeEqual } from 'node:crypto'
 import os from 'node:os'; import { execFileSync, spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -25,13 +26,15 @@ import { readMemoryNotes, withMemory, memoryPath } from './memory.mjs'
 import { jobsDir } from './jobsdir.mjs'
 import * as ZIM from './zim.mjs'; import { Engine, ollamaGguf, findBinary, pickEngine, hfDownload, hfJobs, hfCancel } from './llamacpp.mjs'; import * as NDL from './nomaddl.mjs'; import { epubText } from './ziplite.mjs'; import * as EMB from './embed.mjs'; import * as RS from './research.mjs'
 import * as LIB from './library.mjs'; import * as FS from './faststore.mjs'; import * as ROLES from './roles.mjs'; import { CAPABILITIES, capabilitySummary } from './capabilities.mjs'
-import { socketPath, pairingSecretPath } from './apitoken.mjs'
-import * as A28 from './aime28.mjs'; import * as ADD from './addons.mjs'; import * as EX from './extras.mjs'; import * as F6 from './features286.mjs'
+import { socketPath, pairingSecretPath, runtimeDir, pipeKey, pipeProof, rotatePipeKey } from './apitoken.mjs'
+import { randomBytes } from 'node:crypto'   // 3.1.0 Windows: pipe challenge nonces
+import * as W28 from './win28.mjs'; import * as A28 from './aime28.mjs'; import * as ADD from './addons.mjs'; import * as EX from './extras.mjs'; import * as F6 from './features286.mjs'
 import * as SL from './seclab.mjs'; import * as KW from './kiwixsrv.mjs'
 import { createPrivMem } from './privmem.mjs'   // 3.1.0: optional Private Shared Memory, off by default
 import { rememberIntent, aboutUser } from './memtext.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
+const IS_WIN = process.platform === 'win32'   // 3.1.0: native Windows build. Every Windows-only path below checks this.
 const cfg = loadGlobal()
 // 3.1.0: Private Shared Memory. Makes no network call until the user turns it on in Settings and signs in to their AIME Sync Account.
 const PM = createPrivMem({ cfg, nodeName: cfg.nodeName })
@@ -282,6 +285,7 @@ function hardwarePublic() {
   let profile = hardware || loadHardware()
   try {
     profile = H.applyLiveSwap(profile, H.readSwap())
+    if (process.platform === 'win32') profile = H.refreshVolatile(profile, H.readMachine())   // 3.1.0 Windows: cached CIM probe, cheap
     if (hardware) hardware = profile
   } catch { /* keep the swap reading from startup */ }
   return { cpu: profile.cpu, ram: profile.ram, swap: profile.swap, gpus: profile.gpus, temps: profile.temps, limits: profile.limits || null, uncleanTier: profile.uncleanTier || null, text: H.profileText(profile), pause: thermalPause }
@@ -1342,18 +1346,26 @@ async function handle(req, res, surface) {
       if (!gate.ok) return send(res, gate.status, { error: gate.error })
       if (req.method === 'OPTIONS') return send(res, 403, { error: 'forbidden origin' })
       if (req.aimeUnix !== true) {
-        const uid = readClientUid(req.socket.remotePort, req.socket.localPort)
-        const mine = process.getuid?.()
-        if (uid != null && mine != null && uid !== mine) return send(res, 403, { error: 'forbidden' })
-        req.aimeSameUser = uid != null && uid === mine
+        if (IS_WIN) {
+          // 3.1.0 Windows has no /proc/net/tcp. A loopback request counts as this user only when it carries the session
+          // token: the HttpOnly cookie that /auth/bootstrap hands out for a one-time launcher token, or the bearer token.
+          req.aimeSameUser = authed(req)
+        } else {
+          const uid = readClientUid(req.socket.remotePort, req.socket.localPort)
+          const mine = process.getuid?.()
+          if (uid != null && mine != null && uid !== mine) return send(res, 403, { error: 'forbidden' })
+          req.aimeSameUser = uid != null && uid === mine
+        }
       } else req.aimeSameUser = true
     }
+    if (IS_WIN && surface === 'local' && winRoute(p, req, res, url)) return
     if (p === '/assets/fonts/VT323-Regular.ttf') { res.writeHead(200, { 'content-type': 'font/ttf', 'cache-control': 'max-age=86400' }); return res.end(fs.readFileSync(path.join(HERE, '..', 'assets', 'fonts', 'VT323-Regular.ttf'))) }
     if (p === '/' || p === '/index.html') {
       const headers = {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
       }
+      if (IS_WIN) { headers['x-frame-options'] = 'DENY'; headers['content-security-policy'] = "frame-ancestors 'none'"; headers['x-content-type-options'] = 'nosniff' }   // 3.1.0 Windows
       // The cookie is the API token. Hand it only to this user's TCP connection or the 0600 socket.
       if (req.aimeSameUser) headers['set-cookie'] = `aime_session=${sessionToken()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`
       res.writeHead(200, headers)
@@ -1370,6 +1382,8 @@ async function handle(req, res, surface) {
     const lm = p.match(/^\/llm\/([^/]+)\/([^/]+)\/v1\/chat\/completions$/)
     if (lm && req.method === 'POST') {
       if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) return send(res, 403, { error: 'loopback only' })
+      // 3.1.0 Windows: no /proc/net/tcp user check, and no sandboxed agent that needs this route, so it takes the session token.
+      if (IS_WIN && !authed(req)) return send(res, 401, { error: 'unauthorized' })
       const projName = decodeURIComponent(lm[1])
       const proj = loadProject(projectDir(projName), cfg), provider = decodeURIComponent(lm[2]), b = await body(req)
       const noteErr = msg => { const s = llmErr.get(projName); if (s) { s.count++; s.last = String(msg || '').slice(0, 160) } }
@@ -1607,16 +1621,19 @@ async function handle(req, res, surface) {
     }
     if (p === '/api/lanchat' && req.method === 'GET') return send(res, 200, lanchat.status())
     if (p === '/api/lanchat' && req.method === 'POST') { const b = await body(req); try { return send(res, 200, await lanchat.set({ enabled: b.enabled === true, pin: b.pin === undefined || b.pin === '' ? undefined : String(b.pin) })) } catch (e) { return send(res, 400, { error: String(e.message || e) }) } }
+    if (p === '/api/hardware/boards' && req.method === 'GET' && IS_WIN) { const w = await W28.boardsWin(A28.boardFor); return send(res, 200, { boards: w.boards, tools: A28.toolStatus(), ports: w.ports }) }
     if (p === '/api/hardware/boards' && req.method === 'GET') return send(res, 200, { boards: A28.listBoards(), tools: A28.toolStatus(), ports: (() => { try { return fs.readdirSync('/dev').filter(n => /^tty(USB|ACM)\d+$/.test(n)).map(n => '/dev/' + n) } catch { return [] } })() })
     if (p === '/api/hardware/install' && req.method === 'POST') { const b = await body(req); if (b.consent !== true) return send(res, 400, { error: 'confirm first (consent: true)' }); try { return send(res, 200, A28.installTool(String(b.id || ''))) } catch (e) { return send(res, 400, { error: String(e.message || e) }) } }
     if (p === '/api/hardware/backup' && req.method === 'POST') { const b = await body(req); if (b.consent !== true) return send(res, 400, { error: 'confirm first (consent: true)' }); try { const dir = path.join(savedPaths ? savedPaths.downloads : DATA_DIR, 'firmware-backups'); fs.mkdirSync(dir, { recursive: true }); const file = path.join(dir, 'firmware-' + (b.esp ? 'esp' : 'avr') + '-' + new Date().toISOString().replace(/[:.]/g, '-') + (b.esp ? '.bin' : '.hex')); const [cmd, args] = A28.firmwareBackupCmd({ esp: b.esp === true }, String(b.port || ''), file); const r = A28.hostRun(cmd, args, { timeout: 600000 }); return send(res, r.ok ? 200 : 502, { ...r, file: r.ok ? file : '' }) } catch (e) { return send(res, 400, { error: String(e.message || e) }) } }
     if (p === '/api/hardware/gpu' && req.method === 'GET') return send(res, 200, { gpus: A28.gpuLive() })
     if (p === '/api/hardware/speed' && req.method === 'POST') { const b = await body(req); const dir = path.resolve(String(b.dir || (savedPaths ? savedPaths.base : DATA_DIR))); try { return send(res, 200, A28.driveSpeed(dir, Math.min(1024, Math.max(64, +b.mb || 256)))) } catch (e) { return send(res, 400, { error: 'AIME cannot test that folder: ' + (e.message || e) }) } }
     if (p === '/api/hardware/live' && req.method === 'GET') return send(res, 200, A28.liveBoot())
+    if (p === '/api/hardware/repair' && req.method === 'GET' && IS_WIN) return send(res, 200, { checks: await W28.repairChecksWin(), tools: [] })
     if (p === '/api/hardware/repair' && req.method === 'GET') return send(res, 200, { checks: A28.repairChecks(), tools: A28.REPAIR_TOOLS.map(t => ({ name: t, installed: A28.hostHas(t) })) })
+    if (p === '/api/hardware/repair/open' && req.method === 'POST' && IS_WIN) return send(res, 400, { error: 'Repair tools are for a Linux rescue USB; they are not on Windows.' })
     if (p === '/api/hardware/repair/open' && req.method === 'POST') { const b = await body(req); const t = String(b.tool || ''); if (!A28.REPAIR_TOOLS.includes(t)) return send(res, 400, { error: 'unknown tool' }); const fp = process.env.AIME_FLATPAK === '1'; const ch = spawn(fp ? 'flatpak-spawn' : t, fp ? ['--host', t] : [], { detached: true, stdio: 'ignore' }); ch.on('error', () => {}); ch.unref(); return send(res, 200, { opened: t }) }
     if (p === '/api/hardware/compute' && req.method === 'GET') { let osr = ''; try { osr = fs.readFileSync(fs.existsSync('/run/host/os-release') ? '/run/host/os-release' : '/etc/os-release', 'utf8') } catch {} return send(res, 200, A28.computeOffer(A28.gpuLive(), osr)) }
-    if (p === '/api/ollama/status' && req.method === 'GET') { let version = '', latest = ''; try { version = (await (await fetch(ollamaBase() + '/api/version', { signal: AbortSignal.timeout(3000) })).json()).version } catch {} try { latest = String((await (await fetch('https://api.github.com/repos/ollama/ollama/releases/latest', { headers: { 'user-agent': 'AIME' }, signal: AbortSignal.timeout(6000) })).json()).tag_name || '').replace(/^v/, '') } catch {} return send(res, 200, { running: !!version, version, latest, update: !!(version && latest && version !== latest), install: 'curl -fsSL https://ollama.com/install.sh | sh', note: 'AIME never runs sudo. The Ollama installer asks for your password itself.' }) }
+    if (p === '/api/ollama/status' && req.method === 'GET') { let version = '', latest = ''; try { version = (await (await fetch(ollamaBase() + '/api/version', { signal: AbortSignal.timeout(3000) })).json()).version } catch {} try { latest = String((await (await fetch('https://api.github.com/repos/ollama/ollama/releases/latest', { headers: { 'user-agent': 'AIME' }, signal: AbortSignal.timeout(6000) })).json()).tag_name || '').replace(/^v/, '') } catch {} return send(res, 200, { running: !!version, version, latest, update: !!(version && latest && version !== latest), install: IS_WIN ? 'winget install Ollama.Ollama   (or OllamaSetup.exe from ollama.com/download; installs for your user, no admin)' : 'curl -fsSL https://ollama.com/install.sh | sh', note: IS_WIN ? 'AIME never asks for admin.' : 'AIME never runs sudo. The Ollama installer asks for your password itself.' }) }
     if (p === '/api/ebooks/search' && req.method === 'GET') { try { const r = await fetch('https://gutendex.com/books?search=' + encodeURIComponent(url.searchParams.get('q') || ''), { signal: AbortSignal.timeout(15000) }); return send(res, 200, { dir: cfg.library.downloadDir, results: A28.parseGutendex(await r.json()).slice(0, 30) }) } catch (e) { return send(res, 502, { error: String(e.message || e) }) } }
     if (p === '/api/ebooks/download' && req.method === 'POST') { const b = await body(req); if (b.consent !== true) return send(res, 400, { error: 'confirm first (consent: true)' }); if (!A28.gutenbergOk(String(b.url || ''))) return send(res, 400, { error: 'only Project Gutenberg ebooks are allowed' }); try { const dir = path.join(cfg.library.downloadDir, 'Ebooks'); fs.mkdirSync(dir, { recursive: true }); const name = String(b.title || 'book').replace(/[^\w .,'-]+/g, ' ').trim().slice(0, 80) || 'book'; const f = await A28.downloadTo(String(b.url), path.join(dir, name + '.epub')); const r = new Set(cfg.library?.roots || []); r.add(cfg.library.downloadDir); cfg.library.roots = [...r]; fs.writeFileSync(LIB_ROOTS_FILE, JSON.stringify([...r])); rescanLibrary(); return send(res, 200, { file: f }) } catch (e) { return send(res, 502, { error: String(e.message || e) }) } }
     if (p === '/api/nomad/updates' && req.method === 'GET') { const zims = (libIndex.items || []).map(i => i.path || i.file).filter(f => /\.zim$/i.test(String(f))); const out = []; for (const f of zims.slice(0, 60)) { const z = A28.zimBase(f); if (!z) continue; try { out.push(...A28.zimUpdates([f], await NDL.searchCatalog(z.base.split('_').slice(0, 3).join(' '), { count: 20 }))) } catch {} } return send(res, 200, { checked: zims.length, updates: out }) }
@@ -1875,6 +1892,21 @@ function savePrivmemConfig(m) {
   fs.mkdirSync(CONFIG_DIR, { recursive: true }); fs.writeFileSync(file, JSON.stringify(cur, null, 2), { mode: 0o600 })
 }
 const str = (v, max = 512) => typeof v === 'string' ? v.slice(0, max) : ''
+// ---------------- 3.1.0 Windows control routes (this user's private pipe only)
+// The launcher and the desktop app check the HMAC proof in each reply before they trust the pipe (see apitoken.mjs).
+function winRoute(p, req, res, url) {
+  if (p.startsWith('/api/win/')) {
+    if (req.aimeUnix !== true) { send(res, 404, { error: 'not found' }); return true }
+    const nonce = url.searchParams.get('nonce') || ''
+    if (!/^[0-9a-f]{64}$/.test(nonce)) { send(res, 400, { error: 'nonce required' }); return true }
+    const key = pipeKey(runtimeDir())
+    if (p === '/api/win/ping' && req.method === 'GET') { send(res, 200, { ok: true, version: '3.1.0', port: cfg.listen.port, pid: process.pid, proof: pipeProof(key, 'ping', nonce, cfg.listen.port) }); return true }
+    if (p === '/api/win/shutdown' && req.method === 'POST') { send(res, 200, { stopping: true }); setTimeout(() => stop(), 250); return true }
+    send(res, 404, { error: 'not found' }); return true
+  }
+  return false
+}
+
 async function privmemRoute(p, req, res) {
   try {
     if (p === '/api/privmem' && req.method === 'GET') return send(res, 200, PM.status())
@@ -2024,16 +2056,42 @@ setInterval(() => {
 }, 2000).unref()
 server.listen(cfg.listen.port, LOCAL_HOST, () => {
   try {
-    fs.writeFileSync(path.join(path.dirname(sockPath), 'server.pid'), `${process.pid}\n${buildId()}\n`, { mode: 0o600 })
+    fs.writeFileSync(path.join(IS_WIN ? runtimeDir() : path.dirname(sockPath), 'server.pid'), `${process.pid}\n${buildId()}\n`, { mode: 0o600 })
   } catch { /* handover still works without the pid file */ }
   console.log(`AIME ${cfg.nodeName} local http://${LOCAL_HOST}:${cfg.listen.port}  (GUI at /, OpenAI API at /v1)`)
   if (peerSrv) console.log(`AIME peer port ${cfg.peer.port}/tcp (TLS, LAN allowlist only)`)
   peers.start()
 })
 const sockPath = socketPath()
-try { fs.unlinkSync(sockPath) } catch { /* first start */ }
+if (!IS_WIN) { try { fs.unlinkSync(sockPath) } catch { /* first start */ } }
 // Only this listener marks a request as the Unix socket. The socket file is 0600, so the kernel has already checked the user.
+// 3.1.0 Windows: the same listener on this user's named pipe (see apitoken.mjs windowsPipeName). Windows checks the pipe DACL.
 const localSock = http.createServer((req, res) => { req.aimeUnix = true; handle(req, res, 'local') })
-localSock.listen(sockPath, () => { try { fs.chmodSync(sockPath, 0o600) } catch { /* mode flag */ } })
+let pipeRetried = false
+if (IS_WIN) localSock.on('error', async e => {
+  // The pipe name is taken. If this user's AIME holds it (it answers the HMAC challenge), this copy stops. If anyone else
+  // made it, pick a fresh random key (so a fresh name) once and listen there instead.
+  if (e.code === 'EADDRINUSE' && !pipeRetried) {
+    pipeRetried = true
+    const nonce = randomBytes(32).toString('hex')
+    const real = await new Promise(resolve => {
+      const r = http.request({ socketPath: sockPath, path: '/api/win/ping?nonce=' + nonce, headers: { host: 'localhost' }, timeout: 3000 }, res => {
+        let b = ''; res.setEncoding('utf8'); res.on('data', d => { b += d }); res.on('end', () => { try { const j = JSON.parse(b); resolve(j.proof === pipeProof(pipeKey(runtimeDir()), 'ping', nonce, j.port)) } catch { resolve(false) } })
+      })
+      r.on('timeout', () => r.destroy()); r.on('error', () => resolve(false)); r.end()
+    })
+    if (!real) {
+      rotatePipeKey(runtimeDir())
+      const fresh = socketPath()
+      console.error('AIME control pipe name was taken by another program; using a new private name')
+      return localSock.listen(fresh, () => notePipe(fresh))
+    }
+  }
+  console.error('AIME could not open its private control pipe (is another AIME running?): ' + e.message)
+  process.exit(1)
+})
+// 3.1.0 Windows: the desktop app reads the pipe name here (then checks the HMAC proof before trusting it).
+function notePipe(name) { try { fs.writeFileSync(path.join(runtimeDir(), 'api-pipe'), name + '\n', { mode: 0o600 }) } catch { /* the launcher computes it too */ } }
+localSock.listen(sockPath, () => { if (!IS_WIN) { try { fs.chmodSync(sockPath, 0o600) } catch { /* mode flag */ } } else notePipe(sockPath) })
 const stop = () => { for (const j of jobs.values()) if (isActive(j)) saveJob(j); peers.stop(); server.close(); peerSrv?.close(); try { beacon?.close() } catch { /* ignore */ }; process.exit(0) }
 process.on('SIGINT', stop); process.on('SIGTERM', stop)

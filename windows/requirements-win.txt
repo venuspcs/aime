@@ -1,0 +1,7 @@
+# AIME 3.1.0 for Windows x64: the exact wheels bundled with the portable Python 3.14.11 (python.org embeddable build).
+# python3 -m pip download --no-deps --only-binary=:all: --platform win_amd64 --python-version 3.14 --implementation cp -d wheels -r windows/requirements-win.txt
+PyQt6==6.11.0
+PyQt6-Qt6==6.11.2
+PyQt6-sip==13.13.1
+PyQt6-WebEngine==6.11.0
+PyQt6-WebEngine-Qt6==6.11.2

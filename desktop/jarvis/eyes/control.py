@@ -1,7 +1,7 @@
 """Opt-in mouse and keyboard control. Off by default. Every single action is shown in a window and waits for the user's approval ("Approve once" or "Deny", no "always"),
 runs as the user (never root; refuses if started as root), and is written to a log (what, when, decision; typed text is logged by length only).
 Typed command grammar (only when Control is on):  do: click 400,300 | do: double click 400,300 | do: right click 400,300 | do: move 400,300 | do: type hello | do: press ctrl+s | do: scroll down 3"""
-import json, os, re, shutil, subprocess, time
+import json, os, re, shutil, subprocess, sys, time
 from . import data_dir
 
 MAX_TYPE = 500; MAX_SCROLL = 20
@@ -104,6 +104,10 @@ def host_argv(argv):
 def backend():
     """(name, note). AIME_CONTROL_FAKE=<file> records actions instead of performing them (tests)."""
     if os.environ.get('AIME_CONTROL_FAKE'): return 'test-recorder', 'records actions to a file'
+    if sys.platform == 'win32':   # 3.1.0 Windows: SendInput, refused when AIME itself runs as administrator
+        from . import wininput
+        if wininput.elevated(): return '', 'refused: AIME never controls the computer as administrator'
+        return 'windows', 'works in every normal window (Windows blocks input into apps running as administrator)'
     if os.geteuid() == 0: return '', 'refused: AIME never controls the computer as root'
     if host_which('ydotool') and ydotool_socket(): return 'ydotool', 'works in every window, Wayland included (typing, keys, clicks, scrolling)'
     if host_which('xdotool') and os.environ.get('DISPLAY'):
@@ -149,6 +153,10 @@ def perform(a):
     if b == 'test-recorder':
         with open(os.environ['AIME_CONTROL_FAKE'], 'a') as f: f.write(json.dumps(a) + '\n')
         return True, 'recorded'
+    if b == 'windows':
+        from . import wininput
+        try: return wininput.perform(a)
+        except Exception as e: return False, str(e)[:200]
     argv = _argv(a, b)
     if not argv: return False, f'{b} cannot do that action'
     try:
@@ -165,7 +173,7 @@ class Gate:
 
     def request(self, a):
         if not self.enabled(): log({'action': log_action(a), 'decision': 'refused: control is off'}); return False, 'Mouse and keyboard control is off. Turn it on in Settings → Eyes and hands.'
-        if os.geteuid() == 0: log({'action': log_action(a), 'decision': 'refused: root'}); return False, 'AIME never controls the computer as root.'
+        if (sys.platform != 'win32' and os.geteuid() == 0) or (sys.platform == 'win32' and __import__('jarvis.eyes.wininput', fromlist=['x']).elevated()): log({'action': log_action(a), 'decision': 'refused: root'}); return False, 'AIME never controls the computer as root.'
         b, note = backend()
         if not b: log({'action': log_action(a), 'decision': 'refused: no backend'}); return False, note
         if not self.ask(a, describe(a), b, note): log({'action': log_action(a), 'decision': 'denied'}); return False, 'You denied that action, so nothing was done.'

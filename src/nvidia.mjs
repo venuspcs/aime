@@ -26,6 +26,8 @@ export function procNvidiaGpus(root = process.env.AIME_NVIDIA_PROC || '/proc/dri
 }
 // true when /sys lists an NVIDIA (0x10de) card; unknown keeps the old behaviour (probe anyway)
 export function hasNvidiaCard(drm = process.env.AIME_DRM_ROOT || '/sys/class/drm') {
+  // 3.1.0 Windows: the NVIDIA driver installs nvidia-smi into System32; no card, no probe.
+  if (process.platform === 'win32' && !process.env.AIME_DRM_ROOT) return fs.existsSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'nvidia-smi.exe'))
   try {
     const cards = fs.readdirSync(drm).filter(n => /^card\d+$/.test(n))
     if (!cards.length) return true

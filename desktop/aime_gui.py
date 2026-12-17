@@ -6,6 +6,10 @@ you explicitly approved, through an interactive pkexec prompt. By default the pa
 An opt-in Settings switch can remember the password in RAM only, with a timer, and only for AIME install/update/repair via the
 allowlisted helper. Chat, the coding agent, and agent root dialogs never use a remembered password."""
 import atexit, json, os, re, shlex, shutil, signal, socket, subprocess, sys, threading, time, urllib.request, urllib.error
+if sys.platform == 'win32' and not os.environ.get('XDG_DATA_HOME'):
+    # 3.1.0 Windows: modules that keep per-user files under XDG_DATA_HOME/aime (install log, voices, prompt audit)
+    # get a Windows folder instead of a Linux-style ~/.local/share. Set before those modules are imported.
+    os.environ['XDG_DATA_HOME'] = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local'), 'AIME', 'userdata')
 from idle_poll import poll_fingerprint, poll_interval_ms, poll_is_active, model_name, apply_still_delta, apply_chat_delta, finish_chat_text, read_chat_delta, go_message, model_from_choice, pairing_label, busy_count
 from peerstatus import address_rejected, lockout_message, move_prompt, peer_target_error, probe_message, same_name_warning, save_anyway_prompt
 from promptgate import allow_prompt, append_audit, note_root_requests, purpose_for_helper, purpose_for_request
@@ -19,12 +23,16 @@ from PyQt6.QtWidgets import (QApplication, QFileDialog, QGroupBox, QScrollArea, 
                              QSpinBox, QSplitter, QSystemTrayIcon, QMenu, QTableWidget, QTableWidgetItem, QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
 
 APP_ID = 'io.github.venuspcs.AIME'
+IS_WIN = sys.platform == 'win32'   # 3.1.0: native Windows build; Windows-only branches live in winplat.py
 API = os.environ.get('AIME_URL', 'http://127.0.0.1:8765').rstrip('/')
 HERE = os.path.dirname(os.path.abspath(__file__))
 def state_path():
     from userdata import data_dir
     return os.path.join(data_dir(), 'gui-state.json')
 def config_dir():
+    if IS_WIN:
+        import winplat
+        return winplat.config_dir()
     base = os.environ.get('AIME_CONFIG_DIR') or os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config'), 'aime')
     return base
 CONFIG = os.path.join(config_dir(), 'config.json')
@@ -37,6 +45,9 @@ PAGE_KEYS = ['chat', 'about', 'bots', 'hardware', 'jobs', 'library', 'tools', 'p
 # ---------------------------------------------------------------- plumbing
 def open_external(url):
     """Open a link with xdg-open so Flatpak uses the OpenURI portal. No network request is made here."""
+    if IS_WIN:
+        import winplat
+        return winplat.open_external(url)
     subprocess.Popen(['xdg-open', url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -139,6 +150,10 @@ class ChatStream(QThread):
 
 
 def _start_backend():
+    if IS_WIN:
+        import winplat
+        winplat.start_server()
+        return
     if in_flatpak():
         log = open(os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.join(os.path.expanduser('~'), '.local', 'state'), 'aime.log'), 'ab')
         subprocess.Popen(['node', '/app/lib/aime/src/server.mjs'], stdout=log, stderr=log, start_new_session=True)
@@ -155,6 +170,16 @@ def jarvis_default_on(cfg):
 
 
 def ensure_service():
+    if IS_WIN:
+        # 3.1.0 Windows: AIME.exe normally started the server already; if not, start the bundled one hidden.
+        try: http('GET', '/api/status', timeout=3); return True
+        except Exception: pass
+        import winplat
+        if not winplat.start_server(): return False
+        for _ in range(20):
+            try: http('GET', '/api/status', timeout=3); return True
+            except Exception: time.sleep(0.5)
+        return False
     # After a Flatpak update the previous server keeps the port. A 401 means that old server is still there.
     if in_flatpak() or os.environ.get('AIME_BUILD'):
         try:
@@ -203,6 +228,8 @@ def helper_argv(argv):
 
 def helper_present():
     """The host helper is shipped by the Cyberdeck OS image. If it is missing, never use a stored password."""
+    if IS_WIN:
+        return False   # 3.1.0 Windows: there is no root helper; AIME never asks for administrator rights
     if in_flatpak():
         try:
             p = subprocess.run(['flatpak-spawn', '--host', 'test', '-x', HELPER], capture_output=True, timeout=10)
@@ -230,6 +257,10 @@ def confirm_purpose(purpose):
 
 def run_privileged(argv, *, allow_remembered=False, user_action=False, purpose=None, confirmed=False):
     """Ask for a password only after a direct user action, and only for a named action."""
+    if IS_WIN:
+        # 3.1.0 Windows: AIME never elevates (no UAC prompt, no stored password). The step is shown so you can run it yourself.
+        append_audit((purpose or {}).get('source') or 'user', (purpose or {}).get('feature') or 'unknown', ' '.join(map(str, argv)), 'Windows build never elevates.', 'denied')
+        return 126, 'AIME for Windows never asks for administrator rights. If you need this step, run it yourself: ' + ' '.join(map(str, argv))
     if not allow_prompt(user_action, purpose):
         append_audit('blocked', (purpose or {}).get('feature') or 'unknown', ' '.join(map(str, argv)), 'No direct user action.', 'denied')
         return 126, 'AIME does not ask for a password unless you asked for this step.'
@@ -304,6 +335,13 @@ def dev_tree():
     return os.path.isdir(os.path.join(here, '..', '..', '..', '.git'))
 
 
+def pairing_secret_path():
+    if IS_WIN:
+        import winplat
+        return os.path.join(winplat.runtime_dir(), 'pairing-secret')
+    return os.path.join(os.environ.get('XDG_RUNTIME_DIR') or os.path.join('/tmp', 'aime-runtime-%s' % os.getuid()), 'aime', 'pairing-secret')
+
+
 def read_cfg():
     if not os.path.exists(CONFIG): return {}
     with open(CONFIG) as f: return json.load(f)
@@ -343,6 +381,19 @@ def save_state(d):
 
 def harden_process():
     """Stop core dumps and same-user ptrace. Python still cannot wipe every copy of a password."""
+    if IS_WIN:
+        try:
+            import winplat
+            winplat.hide_consoles()
+        except Exception:
+            pass
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetDllDirectoryW('')    # 3.1.0 Windows: the current folder is never searched for DLLs
+            ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)   # no crash dialogs that could hold secrets on screen
+        except Exception:
+            pass
+        return
     try:
         import ctypes
         import resource
@@ -854,7 +905,7 @@ class Main(QMainWindow):
         try: folder = self.proj_dir(self.pj_name.text())
         except Exception:
             self.statusBar().showMessage('Config file is unreadable. Not opening a project folder.'); return
-        subprocess.Popen(['xdg-open', folder])
+        open_external(folder) if IS_WIN else subprocess.Popen(['xdg-open', folder])
 
     def pick_project(self, i):
         if i < 0 or i >= len(self.projects): return
@@ -994,7 +1045,7 @@ class Main(QMainWindow):
 
     def toggle_pairing_code(self):
         if not self._pairing_code and getattr(self, '_pairing_has_key', False):
-            path = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or os.path.join('/tmp', 'aime-runtime-%s' % os.getuid()), 'aime', 'pairing-secret')
+            path = pairing_secret_path()
             try: self._pairing_code = open(path, encoding='utf-8').read().strip()
             except OSError: self._pairing_code = ''
         self._pairing_shown = not self._pairing_shown
@@ -1095,7 +1146,7 @@ class Main(QMainWindow):
             return
         if not getattr(self, '_pairing_has_key', False):
             self.apply_peer_setup({'generate': True, 'enabled': True})
-            path = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or os.path.join('/tmp', 'aime-runtime-%s' % os.getuid()), 'aime', 'pairing-secret')
+            path = pairing_secret_path()
             try:
                 secret = open(path, encoding='utf-8').read().strip()
             except OSError:
@@ -1109,7 +1160,7 @@ class Main(QMainWindow):
 
     def set_pairing_code(self):
         self.apply_peer_setup({'generate': True})
-        path = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or os.path.join('/tmp', 'aime-runtime-%s' % os.getuid()), 'aime', 'pairing-secret')
+        path = pairing_secret_path()
         try:
             secret = open(path, encoding='utf-8').read().strip()
         except OSError:
@@ -1760,6 +1811,21 @@ class Main(QMainWindow):
         return privsession.held()
 
     def svc(self, what):
+        if IS_WIN:
+            # 3.1.0 Windows: the service is the bundled server that AIME.exe started (no systemd).
+            if what in ('restart', 'stop'):
+                active = [j for j in getattr(self, 'jobs', []) if j.get('status') in ('running', 'pending')]
+                if active:
+                    QMessageBox.warning(self, 'AIME', 'A job is still running. Try again after it finishes so it is not stopped.')
+                    return
+            import winplat
+            def go():
+                if what in ('restart', 'stop'):
+                    winplat.stop_server(); time.sleep(1.5)
+                if what in ('restart', 'start'):
+                    winplat.start_server()
+            bg(go, lambda r, e: (self.statusBar().showMessage(f'service {what} done', 4000), self.poll()))
+            return
         if in_flatpak():
             # The Flatpak window starts its own server. These buttons do not call systemctl.
             if what in ('restart', 'start'):
@@ -1796,6 +1862,9 @@ class Main(QMainWindow):
                     return '\n'.join(lines[-80:]) or '(log is empty)'
             return 'No AIME log yet at ' + cands[0]
         from localtime import localize_log_text
+        if IS_WIN:
+            import winplat
+            self.s_info.setPlainText(localize_log_text(winplat.tail_log())); return
         if in_flatpak():
             self.s_info.setPlainText(localize_log_text(flatpak_log()))
             return
@@ -2128,13 +2197,21 @@ def on_local(s, w):
 
 def main():
     global DISP
-    if os.geteuid() == 0: print('AIME refuses to run as root.', file=sys.stderr); sys.exit(1)
+    if not IS_WIN and os.geteuid() == 0: print('AIME refuses to run as root.', file=sys.stderr); sys.exit(1)
+    if IS_WIN:
+        import ctypes
+        try: elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception: elevated = False
+        if elevated:   # 3.1.0 Windows: the same rule as root on Linux
+            ctypes.windll.user32.MessageBoxW(None, 'AIME refuses to run as administrator. Open it normally from the Desktop shortcut.', 'AIME', 0x10); sys.exit(1)
+        try: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('VeteranPrepper.AIME')   # taskbar groups AIME with its own icon
+        except Exception: pass
     import scale
     scale.apply_desktop_scale()   # before QApplication, so a restart follows the current KDE scale
     os.environ.setdefault('RESOURCE_NAME', APP_ID)   # 2.0: X11 WM_CLASS = app id, so KDE shows the AIME icon
     sys.excepthook = lambda t, v, tb: __import__('traceback').print_exception(t, v, tb)   # 2.8.2: a bug in one dialog never closes AIME
     app = QApplication(sys.argv); app.setApplicationName('AIME'); app.setDesktopFileName(APP_ID); DISP = Dispatcher()
-    name = f'aime-gui-{os.getuid()}'
+    name = f'aime-gui-{__import__("winplat").user_tag()}' if IS_WIN else f'aime-gui-{os.getuid()}'
     if not os.environ.get('AIME_GUI_NOSINGLE'):          # one window only: launching again just shows the existing one (a user action)
         sock = QLocalSocket(); sock.connectToServer(name)
         if sock.waitForConnected(500): sock.write(b'ask' if '--ask' in sys.argv else b'show'); sock.waitForBytesWritten(500); sys.exit(0)
@@ -2145,7 +2222,7 @@ def main():
     if icon.isNull(): icon = QIcon.fromTheme(APP_ID)
     app.setWindowIcon(icon)
     if not ensure_service():
-        if in_flatpak():
+        if in_flatpak() or IS_WIN:
             QMessageBox.warning(None, 'AIME', 'AIME could not start its service on this computer.\nQuit AIME and open it again.')
         else:
             QMessageBox.warning(None, 'AIME', 'aime.service is not running and could not be started.\nTry: systemctl --user start aime')
@@ -2160,8 +2237,10 @@ def main():
         except Exception:
             pass
     app.aboutToQuit.connect(shutdown); atexit.register(shutdown)
-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(sig, lambda *_: app.quit())
-    install_signal_wakeup(app)
+    for sig in ((signal.SIGTERM, signal.SIGINT) if IS_WIN else (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)): signal.signal(sig, lambda *_: app.quit())
+    try: install_signal_wakeup(app)
+    except Exception:
+        if not IS_WIN: raise
     if not os.environ.get('AIME_GUI_NOSINGLE'):
         srv = QLocalServer(); srv.listen(name); srv.newConnection.connect(lambda: on_local(srv.nextPendingConnection(), w))
     if '--minimized' in sys.argv: w.showMinimized()

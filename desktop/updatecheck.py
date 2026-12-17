@@ -13,6 +13,10 @@ import re
 import shutil
 import urllib.error
 import urllib.request
+import sys
+
+IS_WIN = sys.platform == 'win32'   # 3.1.0: Windows updates are the per-user .msi from the GitHub release
+WIN_SUFFIX = '-win-x64.msi'
 
 APP_ID = 'io.github.venuspcs.AIME'
 REPO = 'venuspcs/aime'                    # 3.0.1: AIME's own repository
@@ -196,7 +200,7 @@ def select_update(current, remotes, remote_version, releases):
         }
     if github:
         latest = version_text(github.get('tag_name'))
-        bundle, bundle_name = asset_named(github, '.flatpak')
+        bundle, bundle_name = asset_named(github, WIN_SUFFIX if IS_WIN else '.flatpak')
         sums, _sums_name = asset_named(github, 'SHA256SUMS')
         if not sums:
             sums, _sums_name = asset_named(github, '.sha256')
@@ -359,6 +363,34 @@ def prepare_github_install(info, data_dir):
     if not command_is_user_level(argv):
         raise ValueError('Refusing an install that is not a user-level Flatpak command.')
     return {'argv': argv, 'verified': 'sha256', 'bundle': current, 'previous': previous}
+
+
+def msiexec_argv(msi):
+    """3.1.0 Windows: per-user MSI install with a progress bar and no reboot. The MSI is per-user (no UAC prompt)."""
+    exe = os.path.join(os.environ.get('SystemRoot') or r'C:\Windows', 'System32', 'msiexec.exe')
+    return [exe, '/i', msi, '/passive', '/norestart']
+
+
+def prepare_windows_install(info, data_dir):
+    """Download the .msi, check it against SHA256SUMS, keep the previous .msi for roll back. Does not run it."""
+    if not info.get('bundle_url') or not info.get('sums_url'):
+        raise ValueError('This release has no Windows installer or checksum.')
+    if not str(info.get('bundle_name') or '').endswith(WIN_SUFFIX) or not str(info['bundle_url']).startswith('https://'):
+        raise ValueError('Refusing a download that is not the AIME Windows installer over HTTPS.')
+    directory = updates_dir(data_dir)
+    dest = os.path.join(directory, os.path.basename(info['bundle_name']))
+    download_to(info['bundle_url'], dest)
+    digest = parse_sha256sums(fetch_bytes(info['sums_url']).decode('utf-8', 'replace'), dest)
+    if not verify_sha256(dest, digest):
+        try: os.remove(dest)
+        except OSError: pass
+        raise ValueError('The download did not match its sha256. Nothing was installed.')
+    current = os.path.join(directory, 'current.msi'); previous = os.path.join(directory, 'previous.msi')
+    if os.path.isfile(current): os.replace(current, previous)
+    shutil.copy2(dest, current)
+    try: os.remove(dest)
+    except OSError: pass
+    return {'argv': msiexec_argv(current), 'verified': 'sha256', 'bundle': current, 'previous': previous if os.path.isfile(previous) else ''}
 
 
 def prepare_remote_install(info):

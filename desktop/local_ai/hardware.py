@@ -36,7 +36,51 @@ def _host(cmd):
         )
     return code, out, err
 
+IS_WIN = os.name == 'nt'   # 3.1.0 native Windows
+
+
+def _win_mem_kb():
+    import ctypes
+    class MS(ctypes.Structure):
+        _fields_ = [('dwLength', ctypes.c_ulong), ('dwMemoryLoad', ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in ('tp', 'ap', 'tpf', 'apf', 'tv', 'av', 'aev')]
+    m = MS(); m.dwLength = ctypes.sizeof(MS)
+    return int(m.tp) // 1024 if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else 0
+
+
+def win_gpus():
+    """3.1.0 Windows: adapters from the DirectX registry key (readable without admin). Integrated GPUs report 0 VRAM, like Linux."""
+    out = []
+    try:
+        import winreg
+        base = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\DirectX')
+    except OSError:
+        return out
+    i = 0; seen = set()
+    while True:
+        try: sub = winreg.EnumKey(base, i)
+        except OSError: break
+        i += 1
+        try:
+            k = winreg.OpenKey(base, sub)
+            def val(n, d=None):
+                try: return winreg.QueryValueEx(k, n)[0]
+                except OSError: return d
+            name = str(val('Description', '') or '').strip(); ven = int(val('VendorId', 0) or 0); ded = int(val('DedicatedVideoMemory', 0) or 0)
+        except OSError:
+            continue
+        if not name or 'basic render' in name.lower() or name in seen: continue
+        seen.add(name)
+        vendor = {0x10DE: 'NVIDIA', 0x1002: 'AMD', 0x8086: 'Intel'}.get(ven, 'unknown')
+        discrete = ded >= 2 * 1024 ** 3
+        out.append({'name': name, 'vendor': vendor, 'vram_mb': ded // (1024 * 1024) if discrete else 0, 'rtx30plus': bool(_RTX_30_PLUS.search(name)) if vendor == 'NVIDIA' else False, 'note': '' if discrete else 'Integrated graphics share system RAM.'})
+    out.sort(key=lambda g: -g['vram_mb'])
+    return out
+
+
 def _mem_kb():
+    if IS_WIN:
+        try: return _win_mem_kb()
+        except Exception: return 0
     try:
         with open('/proc/meminfo') as f:
             for line in f:
@@ -47,6 +91,13 @@ def _mem_kb():
     return 0
 
 def _cpu_model():
+    if IS_WIN:
+        try:
+            import winreg
+            k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0')
+            return str(winreg.QueryValueEx(k, 'ProcessorNameString')[0]).strip()
+        except OSError:
+            return 'unknown CPU'
     try:
         with open('/proc/cpuinfo') as f:
             for line in f:
@@ -132,6 +183,9 @@ def disk_free_bytes(path, run=None):
             if n is not None:
                 return n
     try:
+        if os.name == 'nt':   # 3.1.0 Windows
+            import shutil as _sh
+            return _sh.disk_usage(path).free
         st = os.statvfs(path)
         return st.f_bavail * st.f_frsize
     except OSError:
@@ -249,8 +303,11 @@ def sysfs_gpus(root='/sys/class/drm'):
 
 def probe():
     home = host_home()
-    gpus = _nvidia()
-    if not gpus or all(g.get('vendor') == 'unknown' for g in gpus):
+    if IS_WIN:
+        gpus = win_gpus()
+    else:
+        gpus = _nvidia()
+    if not IS_WIN and (not gpus or all(g.get('vendor') == 'unknown' for g in gpus)):
         gpus = sysfs_gpus() or gpus
     ram_mb = _mem_kb() // 1024
     best_vram = max((g.get('vram_mb') or 0) for g in gpus) if gpus else 0

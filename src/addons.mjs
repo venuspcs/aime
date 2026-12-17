@@ -6,10 +6,26 @@ import { createHash } from 'node:crypto'
 import { procNvidiaGpus } from './nvidia.mjs'
 
 const ARCH = process.arch === 'arm64' ? 'aarch64' : 'x86_64'
+const WIN = process.platform === 'win32'
+// 3.1.0 Windows: the same add-ons from each project's official Windows x64 release, pinned by SHA-256 (GitHub's asset digest; kiwix also matched its .md5).
+const LL = 'https://github.com/ggml-org/llama.cpp/releases/download/b13171/'
+export const WIN_ADDONS = {
+  'kiwix-tools': { kind: 'zip', bin: 'kiwix-search.exe', urls: ['https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-x86_64-3.8.1.zip'] },
+  'pmtiles': { kind: 'zip', bin: 'pmtiles.exe', urls: ['https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Windows_x86_64.zip'] },
+  'sd-engine': { kind: 'zip', bin: 'sd-cli.exe', urls: ['https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1239-786ac39/sd-master-786ac39-bin-win-vulkan-x64.zip'] },
+  'cuda-engine': { kind: 'zip', bin: 'llama-server.exe', name: 'CUDA engine for NVIDIA GPUs (llama.cpp CUDA 12.4, used instead of Vulkan)', urls: [LL + 'llama-b13171-bin-win-cuda-12.4-x64.zip', LL + 'cudart-llama-bin-win-cuda-12.4-x64.zip'] },
+}
+const WIN_SYS32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')
+// Windows ships bsdtar (System32\tar.exe); it unpacks .zip, and refuses absolute paths and .. entries.
+function unzipTo(file, cwd) {
+  if (WIN) return execFileSync(path.join(WIN_SYS32, 'tar.exe'), ['-xf', file, '-C', '.'], { cwd, timeout: 300000, windowsHide: true })
+  return execFileSync('python3', ['-c', 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(".")', file], { cwd, timeout: 120000 })
+}
 // Pinned sources. Size is read from the server before anything is written.
 // 2.8.7: CUDA is offered only on x86_64 with an NVIDIA card whose kernel driver is loaded (/proc/driver/nvidia/gpus lists it).
 export function nvidiaCudaOk(arch = ARCH, gpus = null) {
   if (arch !== 'x86_64') return false
+  if (WIN && !process.env.AIME_NVIDIA_VERSION) return fs.existsSync(path.join(WIN_SYS32, 'nvidia-smi.exe'))   // 3.1.0 Windows: the NVIDIA driver is installed
   try { if (!/NVIDIA/i.test(fs.readFileSync(process.env.AIME_NVIDIA_VERSION || '/proc/driver/nvidia/version', 'utf8'))) return false } catch { return false }
   return (gpus || procNvidiaGpus()).length > 0
 }
@@ -17,6 +33,11 @@ export const imagesHidden = (arch = ARCH) => arch === 'aarch64'   // 2.8.7: no i
 const CUDA_TAG = 'b13171'
 // 2.8.7 security: every pinned download is checked against its SHA-256 before it is used. The GeoNames town list changes daily and is not pinned.
 export const SHA256 = {
+  'https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-x86_64-3.8.1.zip': 'fcd01ed2b93e9a68632c7863c83b9f66bf64406a66357be1df7b8b75596f3e45',
+  'https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Windows_x86_64.zip': 'a658baa4d7e55020aef6ca17bd9ff9faa1582671266b36f58c52db0ac8e785a1',
+  'https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1239-786ac39/sd-master-786ac39-bin-win-vulkan-x64.zip': 'a0984c54dafa4b271bfc5e085ccdfdfa66ff6e46fd721e7c109374c13e3281d9',
+  'https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cuda-12.4-x64.zip': 'eeb76673d161f9711eccc069628d922ed2e21447f9204908a8b51c48bf07207b',
+  'https://github.com/ggml-org/llama.cpp/releases/download/b13171/cudart-llama-bin-win-cuda-12.4-x64.zip': '8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6',
   'https://download.kiwix.org/release/kiwix-tools/kiwix-tools_linux-aarch64-musl-3.8.2.tar.gz': '87292a760c115ada0d185d76a15626247b447809cbc67ded623c9629283b2ae2',
   'https://download.kiwix.org/release/kiwix-tools/kiwix-tools_linux-x86_64-musl-3.8.2.tar.gz': '6a09e5e054b606f03d1705cfca4ddab90cb2417c9effeb8382acb6066843e1fa',
   'https://github.com/ggml-org/llama.cpp/releases/download/b13171/cudart-llama-b13171-bin-ubuntu-cuda-12.8-x64.tar.gz': 'ae71fc04fd352174d58f64280ffec8fef0b082e78abab54cf32b711581878699',
@@ -63,7 +84,8 @@ export function catalog(arch = ARCH) {
     { id: 'cuda-engine', name: 'CUDA engine for NVIDIA GPUs (llama.cpp CUDA 12.8, used instead of Vulkan)', for: 'cuda', kind: 'tar', bin: 'llama-server',
       urls: ['https://github.com/ggml-org/llama.cpp/releases/download/' + CUDA_TAG + '/llama-' + CUDA_TAG + '-bin-ubuntu-cuda-12.8-x64.tar.gz', 'https://github.com/ggml-org/llama.cpp/releases/download/' + CUDA_TAG + '/cudart-llama-' + CUDA_TAG + '-bin-ubuntu-cuda-12.8-x64.tar.gz'] },
   ]
-  return all.filter(a => !(a.for === 'images' && imagesHidden(arch)) && !(a.id === 'cuda-engine' && !nvidiaCudaOk(arch)))
+  const list = WIN ? all.map(a => WIN_ADDONS[a.id] ? { ...a, ...WIN_ADDONS[a.id], unavailable: arch === 'x86_64' ? '' : 'Windows ARM64 builds are not offered yet' } : a) : all
+  return list.filter(a => !(a.for === 'images' && imagesHidden(arch)) && !(a.id === 'cuda-engine' && !nvidiaCudaOk(arch)))
 }
 
 export const jobs = new Map()   // id -> { id, got, total, done, error, cancelled }
@@ -133,10 +155,10 @@ async function transfer(a, st, ctl, tmp, dir, fetchImpl) {
     }
     if (st.cancelled) throw new Error('cancelled')
     if (a.kind === 'tar') for (const f of files) if (/\.tar\.(gz|xz)$/.test(f)) execFileSync('tar', ['-xf', f, '-C', '.'], { cwd: tmp, timeout: 300000 })
-    if (a.kind === 'zip') execFileSync('python3', ['-c', 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(".")', files[0]], { cwd: tmp, timeout: 120000 })
+    if (a.kind === 'zip') for (const f of files) if (/\.zip$/i.test(f)) unzipTo(f, tmp)   // 3.1.0: every zip (the Windows CUDA engine comes in two)
     if (a.kind === 'tar' || a.kind === 'zip') for (const f of files) fs.rmSync(path.join(tmp, f), { force: true })
     if (a.kind === 'fonts') { for (let i = 0; i < a.urls.length; i++) { const u = new URL(a.urls[i]).pathname.split('/'); const stack = decodeURIComponent(u[u.length - 2]); const d = path.join(tmp, 'fonts', stack); fs.mkdirSync(d, { recursive: true }); fs.renameSync(path.join(tmp, files[i]), path.join(d, decodeURIComponent(u[u.length - 1]))) } }
-    if (a.kind === 'ziptext') { execFileSync('python3', ['-c', 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(".")', files[0]], { cwd: tmp, timeout: 120000 }); fs.rmSync(path.join(tmp, files[0]), { force: true }) }
+    if (a.kind === 'ziptext') { unzipTo(files[0], tmp); fs.rmSync(path.join(tmp, files[0]), { force: true }) }
     fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir)
     let bin = ''
     if (a.bin) { bin = findFile(dir, a.bin); if (!bin) throw new Error(a.bin + ' was not in the download'); fs.chmodSync(bin, 0o755); if (a.id === 'sd-engine') for (const f of fs.readdirSync(path.dirname(bin))) if (/\.so/.test(f)) try { fs.chmodSync(path.join(path.dirname(bin), f), 0o755) } catch {} }

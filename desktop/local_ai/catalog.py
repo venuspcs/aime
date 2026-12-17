@@ -225,5 +225,15 @@ def offerings(hw):
                 item['fit_reason'] = 'CPU build. CUDA-only packages are not used. ' + item['fit_reason']
             else:
                 item['fit_reason'] = 'NVIDIA GPU: CUDA build. ' + item['fit_reason']
+        if WIN_ONLY_LINUX.get(item.get('kind')):   # 3.1.0 Windows: these installers use AppImages, containers or Linux venvs
+            item['fit_status'] = 'no'; item['fit_reason'] = WIN_ONLY_LINUX[item['kind']]
         out.append(item)
     return out
+
+
+import sys as _sys
+_LINUX = 'Linux only in AIME 3.1.0 (it installs a Linux AppImage or container). Use it from AIME on Linux or Cyberdeck OS.'
+WIN_ONLY_LINUX = {} if _sys.platform != 'win32' else {
+    'voicebox': _LINUX, 'yue2': _LINUX, 'yue2-weights': _LINUX, 'freevideo': _LINUX,
+    'hermes': 'Linux only in AIME 3.1.0 (Hermes Agent supports Linux and macOS, not native Windows).',
+}

@@ -2,9 +2,10 @@
 // OpenAI-compatible providers), tags capabilities, picks per task type, gates on free memory, unloads the
 // previous model, and offers a stronger model to escalate to when a step fails.
 import { hasNvidiaCard, procNvidiaGpus } from './nvidia.mjs'
-import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import os from 'node:os'
 import { CONFIG_DIR, DATA_DIR } from './config.mjs'
 import { hostCmd, inFlatpak } from './deps.mjs'
+import { winHardware } from './winhw.mjs'
 
 // ---------- capability table (editable: ~/.config/aime/models.json) ----------
 // family quality factor q; strength = q * paramsB^0.6 (so 7B coder ~3.2, 20B gpt-oss ~7.5, 30B qwen3-coder ~10.4).
@@ -190,6 +191,7 @@ function readAmdVram() {
 export function memInfo() {
   let avail = 0, total = 0
   try { const t = fs.readFileSync('/proc/meminfo', 'utf8'); avail = +t.match(/MemAvailable:\s+(\d+)/)[1] / 1048576; total = +t.match(/MemTotal:\s+(\d+)/)[1] / 1048576 } catch { /* non-linux */ }
+  if (process.platform === 'win32') { avail = os.freemem() / 1073741824; total = os.totalmem() / 1073741824 }   // 3.1.0 Windows: available physical memory
   let vramFree = 0, vramTotal = 0, gpuKind = 'none'
   let ran = null
   const nvCard = hasNvidiaCard()
@@ -217,7 +219,11 @@ export function memInfo() {
     const g = procNvidiaGpus()[0]          // 2.0.1: driver loaded but no nvidia-smi (the Rig): use the card model
     if (g && g.vramGB) { vramTotal = g.vramGB; vramFree = Math.max(0, g.vramGB - 0.6); gpuKind = 'nvidia' }
   }
-  const amd = readAmdVram()
+  if (process.platform === 'win32' && gpuKind === 'none') {   // 3.1.0 Windows: a discrete AMD/Intel card from CIM; integrated GPUs share RAM and stay 'none' like Linux
+    const d = (winHardware()?.gpus || []).find(g => g.discrete && g.vendor !== 'nvidia')
+    if (d) { vramTotal = d.vramTotalGB; vramFree = d.vramFreeGB; gpuKind = d.vendor === 'amd' ? 'amd' : 'gpu' }
+  }
+  const amd = process.platform === 'win32' ? { free: 0, total: 0, gttFree: 0, present: false, discrete: false } : readAmdVram()
   if (gpuKind === 'none' && amd.discrete) gpuKind = 'amd'
   else if (gpuKind === 'none' && amd.present) gpuKind = 'apu'
   // AMD APUs and some AMD cards expose the usable pool as GTT. Dedicated VRAM is then 0.

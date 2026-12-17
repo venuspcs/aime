@@ -2,8 +2,14 @@
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'
 import { LOCAL_HOST, PEER_PORT, loopbackBase } from './guard.mjs'
 
-export const CONFIG_DIR = process.env.AIME_CONFIG_DIR || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'aime')
-export const DATA_DIR = process.env.AIME_DATA_DIR || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'aime')
+// 3.1.0 Windows: settings and data live in %APPDATA%\AIME (the user profile ACL already limits it to this user,
+// SYSTEM and Administrators). Linux keeps the XDG folders exactly as before.
+const IS_WIN = process.platform === 'win32'
+const winRoaming = () => process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
+export const CONFIG_DIR = process.env.AIME_CONFIG_DIR || (IS_WIN ? path.join(winRoaming(), 'AIME', 'config') : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'aime'))
+export const DATA_DIR = process.env.AIME_DATA_DIR || (IS_WIN ? path.join(winRoaming(), 'AIME', 'data') : path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'aime'))
+// Other modules (library downloads) read AIME_DATA_DIR directly; on Windows point them at the same folder.
+if (IS_WIN) { if (!process.env.AIME_CONFIG_DIR) process.env.AIME_CONFIG_DIR = CONFIG_DIR; if (!process.env.AIME_DATA_DIR) process.env.AIME_DATA_DIR = DATA_DIR }
 
 export const DEFAULTS = {
   nodeName: os.hostname(),

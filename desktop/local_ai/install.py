@@ -848,6 +848,9 @@ def _flatpak_app_installed(app_id, run=None):
 
 def find_editor(which=None, flatpak_info=None):
     """Host VS Code or VSCodium. The sandbox PATH does not include /usr/bin/code."""
+    if os.name == 'nt' and which is None:   # 3.1.0 Windows: code.cmd / codium.cmd on PATH (current folder never searched)
+        import shutil
+        which = shutil.which; flatpak_info = flatpak_info or (lambda _a: False)
     which = which or _which_host
     flatpak_info = flatpak_info or _flatpak_app_installed
     for name, folder in (('codium', 'VSCodium'), ('code', 'Code')):
@@ -958,7 +961,9 @@ def _install_cline(tool, log=None, model=None, editor=None):
         raise RuntimeError(f'Cline extension {ext} was not installed (exit {proc.returncode}): {detail}')
     _log(log, f'Cline extension {ext} is installed.')
     home = _host_home()
-    if editor.get('flatpak_id'):
+    if os.name == 'nt':   # 3.1.0 Windows: %APPDATA%\Code\User
+        cfg_root = os.path.join(os.environ.get('APPDATA') or home, editor['config'], 'User')
+    elif editor.get('flatpak_id'):
         cfg_root = os.path.join(home, '.var', 'app', editor['flatpak_id'], 'config', editor['config'], 'User')
     else:
         cfg_root = os.path.join(home, '.config', editor['config'], 'User')

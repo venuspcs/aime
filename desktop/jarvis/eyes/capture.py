@@ -15,6 +15,7 @@ def shots_dir():
 
 def backend():
     if os.environ.get('AIME_EYES_FAKE_IMAGE'): return 'test-image'
+    if sys.platform == 'win32': return 'windows'   # 3.1.0: built-in GDI capture (wininput.screenshot)
     for t in ('spectacle', 'grim', 'gnome-screenshot', 'import'):
         if shutil.which(t) and (t != 'import' or os.environ.get('DISPLAY')): return t
     return ''
@@ -38,13 +39,18 @@ def grab(active=False):
     """Capture the whole desktop (or the active window). Returns a file path in the private folder, or raises RuntimeError with a plain-language reason."""
     out = os.path.join(shots_dir(), f'shot-{uuid.uuid4().hex[:8]}.png'); b = backend()
     if b == 'test-image': shutil.copyfile(os.environ['AIME_EYES_FAKE_IMAGE'], out)
+    elif b == 'windows':
+        from . import wininput
+        wininput.screenshot(out, active)
     elif b == 'spectacle': subprocess.run(['spectacle', '-b', '-n', '-a' if active else '-f', '-o', out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, env=_env())
     elif b == 'grim': subprocess.run(['grim', out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, env=_env())
     elif b == 'gnome-screenshot': subprocess.run(['gnome-screenshot'] + (['-w'] if active else []) + ['-f', out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, env=_env())
     elif b == 'import': subprocess.run(['import', '-window', 'root', out], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, env=_env())
     else: raise RuntimeError('no screenshot tool found (install spectacle, grim or gnome-screenshot)')
     if not _wait(out, 5): raise RuntimeError(f'the screenshot tool ({b}) did not produce a picture; the desktop may have refused the capture')
-    os.chmod(out, 0o600); return out
+    try: os.chmod(out, 0o600)
+    except OSError: pass
+    return out
 
 
 def parse_region(s):

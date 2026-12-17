@@ -4,6 +4,22 @@ import fs from 'node:fs'; import path from 'node:path'; import net from 'node:ne
 // ---------------- Security check: defensive, this computer and its own LAN only
 export const RISKY = { 21: 'FTP (sends passwords in plain text)', 23: 'Telnet (plain text)', 139: 'Windows file sharing (old SMB)', 445: 'Windows/Samba file sharing', 3389: 'Remote Desktop', 5900: 'VNC remote screen', 6379: 'Redis database (often no password)', 27017: 'MongoDB (often no password)', 11434: 'Ollama AI API (anyone on the network can use your models)', 8080: 'web admin/proxy', 2375: 'Docker API without TLS (full control of the machine)' }
 export const LAN_PORTS = [21, 22, 23, 53, 80, 139, 443, 445, 554, 1883, 2375, 3389, 5900, 6379, 8080, 8443, 11434, 27017]
+// 3.1.0 Windows: netstat -ano listening rows (TCP LISTENING, UDP has no state), same shape as parseSs.
+export function parseNetstat(text) {
+  const out = []
+  for (const l of String(text || '').split('\n')) {
+    const f = l.trim().split(/\s+/); if (f.length < 4 || !/^(TCP|UDP)$/i.test(f[0])) continue
+    if (/^TCP$/i.test(f[0]) && !/^LISTEN/i.test(f[3] || '')) continue
+    const m = f[1].match(/^(.*):(\d+)$/); if (!m) continue
+    const addr = m[1].replace(/^\[|\]$/g, '').replace(/%.*$/, ''); const port = +m[2]
+    if (out.some(o => o.proto === f[0].toLowerCase() && o.addr === addr && o.port === port)) continue
+    out.push({ proto: f[0].toLowerCase(), addr, port, everyone: addr === '*' || addr === '0.0.0.0' || addr === '::' })
+  }
+  return out
+}
+const WIN = process.platform === 'win32'
+const SYS32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')
+
 export function parseSs(text) {
   const out = []
   for (const l of String(text || '').split('\n')) {
@@ -46,12 +62,25 @@ export async function lanScan(cidr, { ports = LAN_PORTS, probe = tcpOpen, signal
 export async function securityCheck({ hostRun, ufwState, lanSubnets, lan = false, signal = null, onStep = () => {}, probe } = {}) {
   const r = { when: new Date().toISOString(), scope: 'this computer' + (lan ? ' and its own local network' : ''), findings: [], listening: [], firewall: 'unknown', lan: [] }
   onStep('Listing open ports on this computer…')
+  if (WIN) {   // 3.1.0 Windows: netstat, Windows Firewall profiles, OpenSSH Server config; all readable without admin
+    const ns = hostRun(path.join(SYS32, 'NETSTAT.EXE'), ['-ano']); r.listening = ns.ok ? parseNetstat(ns.out) : []
+    if (!ns.ok) r.findings.push({ level: 'info', text: 'Could not list open ports (netstat failed).' })
+    for (const l of r.listening) if (l.everyone && RISKY[l.port]) r.findings.push({ level: 'warn', text: 'Port ' + l.port + ' (' + RISKY[l.port] + ') is listening on every network address. Windows Firewall decides who can reach it; turn the feature off if you do not use it.' })
+    onStep('Checking the firewall…')
+    const fw = hostRun(path.join(SYS32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', 'Get-NetFirewallProfile | % { $_.Name + "=" + $_.Enabled }'])
+    const prof = Object.fromEntries((fw.out || '').split(/\r?\n/).map(s => s.trim().split('=')).filter(a => a.length === 2))
+    const off = Object.entries(prof).filter(([, v]) => /false/i.test(v)).map(([k]) => k)
+    r.firewall = !fw.ok || !Object.keys(prof).length ? 'unknown' : off.length ? 'inactive' : 'active'
+    if (off.length) r.findings.push({ level: 'warn', text: 'Windows Firewall is off for the ' + off.join(', ') + ' profile' + (off.length > 1 ? 's' : '') + '.' })
+    onStep('Checking SSH settings…'); try { r.findings.push(...auditSshd(fs.readFileSync(path.join(process.env.ProgramData || 'C:\\ProgramData', 'ssh', 'sshd_config'), 'utf8'))) } catch { /* no OpenSSH Server */ }
+  } else {
   const ss = hostRun('ss', ['-tulnH']); r.listening = ss.ok ? parseSs(ss.out) : []
   if (!ss.ok) r.findings.push({ level: 'info', text: 'Could not list open ports (ss is missing on the host).' })
   for (const l of r.listening) if (l.everyone && RISKY[l.port]) r.findings.push({ level: 'warn', text: 'Port ' + l.port + ' (' + RISKY[l.port] + ') is open to every computer on the network.' })
   onStep('Checking the firewall…'); r.firewall = ufwState()
   if (r.firewall === 'inactive') r.findings.push({ level: 'warn', text: 'The firewall (ufw) is installed but off.' })
   onStep('Checking SSH settings…'); const sc = hostRun('cat', ['/etc/ssh/sshd_config']); if (sc.ok) r.findings.push(...auditSshd(sc.out))
+  }
   if (lan) { for (const c of lanSubnets()) { if (signal && signal.aborted) throw new Error('cancelled'); onStep('Scanning your network ' + c + '…'); r.lan.push(...await lanScan(c, { signal, onStep, probe })) }
     for (const h of r.lan) for (const x of h.risky) r.findings.push({ level: 'warn', text: h.host + ' has ' + x + ' open on your network.' }) }
   if (!r.findings.length) r.findings.push({ level: 'ok', text: 'Nothing risky found.' })

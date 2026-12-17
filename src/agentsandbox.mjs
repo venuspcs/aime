@@ -4,7 +4,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-export const SANDBOX_REFUSAL = 'AIME will not run the agent: the sandbox is not available.'
+export const SANDBOX_REFUSAL = process.platform === 'win32'
+  ? 'AIME will not run the agent: agent jobs need the Linux sandbox, which the Windows version does not have yet. Chat, the library, maps and Private Shared Memory still work.'   // 3.1.0 Windows
+  : 'AIME will not run the agent: the sandbox is not available.'
 export const SANDBOX_LEAK = 'AIME will not run the agent: the sandbox can still reach the host or the network.'
 
 export function inFlatpak() {

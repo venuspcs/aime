@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AIME 3.1.0 for Windows: per-user MSI. No UAC prompt, no custom actions, no services, no machine-wide changes.
+     Installs to %LOCALAPPDATA%\AIME with Start Menu and Desktop shortcuts and an Installed Apps entry.
+     Build (Linux, msitools):  wixl -a x64 -D SourceDir=<unzipped AIME-3.1.0-win-x64 folder> windows/aime.wxs app-files.wxs -o AIME-3.1.0-win-x64.msi -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="AIME" Language="1033" Version="3.1.0" Manufacturer="VenusPCs (Veteran Prepper)" UpgradeCode="6F0C8E2A-3B1D-4C59-9A77-2E5B1A9D4C31">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Description="AIME, the offline AI super-agent" Comments="Per-user install, no administrator rights needed" />
+    <!-- Any installed AIME (older, the same version or newer) is removed before this one is installed, so updates,
+         rebuilt same-version packages and rollbacks to previous.msi all leave exactly one AIME. -->
+    <Upgrade Id="6F0C8E2A-3B1D-4C59-9A77-2E5B1A9D4C31">
+      <UpgradeVersion Minimum="0.0.0" IncludeMinimum="yes" Maximum="999.0.0" IncludeMaximum="yes" MigrateFeatures="yes" Property="AIME_INSTALLED" />
+    </Upgrade>
+    <!-- The old AIME is removed only after this one is fully installed. Removing it first (after InstallValidate) let
+         costing skip same-version files that the removal then deleted, leaving node.exe and pythonw.exe missing.
+         REINSTALLMODE=amus copies every file, so a rebuilt package with the same version still replaces them all. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <InstallExecuteSequence>
+      <RemoveExistingProducts After="InstallFinalize" />
+    </InstallExecuteSequence>
+    <Media Id="1" Cabinet="aime.cab" EmbedCab="yes" />
+    <Property Id="MSIINSTALLPERUSER" Value="1" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://veteranprepper.org" />
+    <Property Id="ARPPRODUCTICON" Value="AIME.ico" />
+    <Icon Id="AIME.ico" SourceFile="$(var.SourceDir)/AIME.ico" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLDIR" Name="AIME" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+    </Directory>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="C.Main" Guid="A1C3E5F7-2B4D-4F68-8A0C-1E3F5A7C9B21" Win64="yes">
+        <RegistryValue Root="HKCU" Key="Software\VenusPCs\AIME" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
+        <File Id="F.AIME.exe" Source="$(var.SourceDir)/AIME.exe" />
+        <File Id="F.AIME.ico" Source="$(var.SourceDir)/AIME.ico" />
+        <File Id="F.README" Source="$(var.SourceDir)/README-WINDOWS.txt" />
+        <RemoveFolder Id="RF.INSTALLDIR" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="C.StartMenu" Guid="B2D4F6A8-3C5E-4A79-9B1D-2F4A6B8D0C32" Win64="yes">
+        <Shortcut Id="S.StartMenu" Name="AIME" Description="AIME, the offline AI super-agent" Target="[INSTALLDIR]AIME.exe" WorkingDirectory="INSTALLDIR" Icon="AIME.ico" />
+        <RegistryValue Root="HKCU" Key="Software\VenusPCs\AIME" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="C.Desktop" Guid="C3E5A7B9-4D6F-4B8A-AC2E-3A5B7C9E1D43" Win64="yes">
+        <Shortcut Id="S.Desktop" Name="AIME" Description="AIME, the offline AI super-agent" Target="[INSTALLDIR]AIME.exe" WorkingDirectory="INSTALLDIR" Icon="AIME.ico" />
+        <RegistryValue Root="HKCU" Key="Software\VenusPCs\AIME" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+    <Feature Id="Main" Title="AIME" Level="1">
+      <ComponentRef Id="C.Main" />
+      <ComponentRef Id="C.StartMenu" />
+      <ComponentRef Id="C.Desktop" />
+      <ComponentGroupRef Id="CG.App" />
+    </Feature>
+  </Product>
+</Wix>

@@ -1,5 +1,5 @@
 """Consent + progress dialog for installing voice components (the only place anything is downloaded)."""
-import threading
+import os, threading
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout
 from . import deps
@@ -13,7 +13,8 @@ class InstallDialog(QDialog):
     def __init__(self, parent, steps):
         super().__init__(parent); self.setWindowTitle('Install AIME voice components'); self.resize(620, 420); self.steps = steps; self.ok = False
         v = QVBoxLayout(self); total = sum(s['mb'] for s in steps)
-        v.addWidget(QLabel(f'<b>Voice needs to download about {total} MB. Nothing needs root.</b><br>It is installed for your user only, under ~/.local/share/aime. Nothing is sent anywhere; speech recognition and speech output run on this computer.'))
+        where = '%LOCALAPPDATA%\\AIME' if os.name == 'nt' else '~/.local/share/aime'
+        v.addWidget(QLabel(f'<b>Voice needs to download about {total} MB. Nothing needs root.</b><br>It is installed for your user only, under {where}. Nothing is sent anywhere; speech recognition and speech output run on this computer.'))
         self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setPlainText('\n'.join(f'• {s["text"]}  (~{s["mb"]} MB)' for s in steps)); v.addWidget(self.log, 1)
         row = QHBoxLayout(); self.go = QPushButton('Download and install'); self.cancel = QPushButton('Cancel'); row.addStretch(1); row.addWidget(self.cancel); row.addWidget(self.go); v.addLayout(row)
         self.cancel.clicked.connect(self.reject); self.go.clicked.connect(self.start); self.r = _Run(); self.r.line.connect(lambda t: self.log.appendPlainText(t)); self.r.done.connect(self.finished_install)

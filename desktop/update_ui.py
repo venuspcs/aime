@@ -42,6 +42,7 @@ class _CheckThread(QThread):
 
 
 def list_user_remotes():
+    if os.name == 'nt': return []   # 3.1.0: no Flatpak on Windows; GitHub releases only
     try:
         out = subprocess.run(host_flatpak_argv(['flatpak', 'remotes', '--user', '--columns=name,url']), capture_output=True, text=True, timeout=8)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -177,6 +178,8 @@ class UpdatePanel(QWidget):
             return
         if QMessageBox.question(self, 'AIME', 'Download and install %s for this user? The previous bundle is kept so you can roll back. This does not use root.' % (info.get('latest') or 'the update')) != QMessageBox.StandardButton.Yes:
             return
+        if os.name == 'nt':
+            return self._install_windows(info)
         try:
             if info.get('source') == 'flatpak':
                 plan = prepare_remote_install(info)
@@ -208,9 +211,28 @@ class UpdatePanel(QWidget):
         QMessageBox.information(self, 'AIME', msg)
         self._refresh_rollback()
 
+    def _install_windows(self, info, path=None):
+        # 3.1.0: verify, then hand the .msi to msiexec (per-user) and close AIME so its files are not in use.
+        from updatecheck import prepare_windows_install, msiexec_argv
+        from userdata import data_dir
+        try:
+            plan = {'argv': msiexec_argv(path), 'verified': 'kept'} if path else prepare_windows_install(info, data_dir())
+        except Offline:
+            self.status.setText(OFFLINE); QMessageBox.warning(self, 'AIME', OFFLINE); return
+        except Exception as exc:
+            QMessageBox.warning(self, 'AIME', str(exc)[:400]); return
+        if QMessageBox.question(self, 'AIME', 'The installer is checked. AIME closes now, Windows installs it for your user (no admin), then open AIME again from the Desktop or Start menu.') != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            subprocess.Popen(plan['argv'], creationflags=0x00000008 | 0x00000200, close_fds=True)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        except OSError as exc:
+            QMessageBox.warning(self, 'AIME', str(exc)[:400]); return
+        from PyQt6.QtWidgets import QApplication
+        QApplication.quit()
+
     def _previous_bundle(self):
         from userdata import data_dir
-        path = os.path.join(data_dir(), 'updates', 'previous.flatpak')
+        path = os.path.join(data_dir(), 'updates', 'previous.msi' if os.name == 'nt' else 'previous.flatpak')
         return path if os.path.isfile(path) else ''
 
     def _refresh_rollback(self):
@@ -221,6 +243,8 @@ class UpdatePanel(QWidget):
         if not path:
             QMessageBox.information(self, 'AIME', 'There is no previous bundle to roll back to.')
             return
+        if os.name == 'nt':
+            return self._install_windows({}, path)
         argv = ['flatpak', 'install', '--user', '--noninteractive', path]
         if not command_is_user_level(argv):
             return

@@ -176,12 +176,26 @@ export function safeRepoUrl(repo) {
   return s
 }
 
+// 3.1.0 Windows: a path piece may not hold a drive or stream colon, wildcard or control characters, end in a dot or
+// space (Windows drops those), or be a device name such as CON, NUL, COM1 or LPT1.
+export function windowsNameOk(rel) {
+  for (const seg of String(rel || '').split(/[/\\]/)) {
+    if (!seg) continue
+    if (/[<>:"|?*\x00-\x1f]/.test(seg) || /[. ]$/.test(seg) && seg !== '.' && seg !== '..') return false
+    if (/^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]|conin\$|conout\$|clock\$)(\.|$)/i.test(seg.trim())) return false
+  }
+  return true
+}
+
 export function resolveProjectDir(root, name) {
   const base = path.resolve(root)
   if (typeof name !== 'string' || !name || name.includes('\0')) throw new Error('bad project')
+  // 3.1.0 Windows: checked before any file system call, so a UNC name (\\host\share) never reaches the network.
+  if (process.platform === 'win32' && (/^[\\/]{2}/.test(name) || !windowsNameOk(name))) throw new Error('bad project')
   const d = path.resolve(base, name)
   const rel = path.relative(base, d)
-  if (rel === '' || rel.split(/[/\\]/).includes('..')) throw new Error('bad project')
+  // path.relative returns an absolute path when the two sit on different drives or shares (Windows only).
+  if (rel === '' || path.isAbsolute(rel) || rel.split(/[/\\]/).includes('..')) throw new Error('bad project')
   let anchor = base
   try { anchor = fs.realpathSync(base) } catch { return d }
   const outside = real => {

@@ -1,5 +1,6 @@
 """JARVIS Mode runtime: owns the themed two-pane window, orb, mini window and captions. Created only when the master toggle is on and
 torn down completely (timers stopped, windows deleted, stylesheet cleared) when it is switched off."""
+import sys
 import os
 from PyQt6.QtCore import QObject, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QKeySequence, QShortcut
@@ -386,7 +387,8 @@ class Runtime(QObject):
 
     def ensure_hotkeys(self):
         if not self.hotkeys:
-            from .hotkeys import Hotkeys
+            if sys.platform == 'win32': from .winhotkeys import Hotkeys   # 3.1.0 Windows: RegisterHotKey
+            else: from .hotkeys import Hotkeys
             from .textbox import TextBox
             self.hotkeys = Hotkeys(self)
             self.hotkeys.talk.connect(self.talk_toggle)

@@ -5,7 +5,37 @@ ps, and kill -TERM of a PID that this same user owns. Never a force kill,
 never a privilege command, never another user's process.
 """
 from __future__ import annotations
-import os, subprocess, time
+import os, subprocess, sys, time
+
+IS_WIN = sys.platform == 'win32'
+# 3.1.0 Windows: tasklist (this user's processes only) and a polite taskkill without /F (the app may ask to save first).
+SYS32 = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32')
+WIN_SKIP = {'explorer.exe', 'dwm.exe', 'csrss.exe', 'winlogon.exe', 'sihost.exe', 'svchost.exe', 'ctfmon.exe', 'taskhostw.exe', 'runtimebroker.exe',
+            'searchhost.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe', 'textinputhost.exe', 'conhost.exe', 'fontdrvhost.exe',
+            'securityhealthsystray.exe', 'node.exe', 'pythonw.exe', 'python.exe', 'aime.exe', 'qtwebengineprocess.exe', 'lsass.exe', 'smss.exe', 'services.exe',
+            'wininit.exe', 'dllhost.exe', 'applicationframehost.exe', 'systemsettings.exe', 'lockapp.exe', 'widgets.exe', 'msedgewebview2.exe'}
+
+
+def _win_list():
+    user = os.environ.get('USERDOMAIN', '') + '\\' + os.environ.get('USERNAME', '')
+    p = subprocess.run([os.path.join(SYS32, 'tasklist.exe'), '/FO', 'CSV', '/NH', '/FI', 'USERNAME eq ' + user], capture_output=True, text=True, timeout=15, creationflags=0x08000000)
+    import csv, io
+    apps = {}
+    for row in csv.reader(io.StringIO(p.stdout or '')):
+        if len(row) < 5 or not row[1].isdigit(): continue
+        name = row[0]; low = name.lower()
+        if low in WIN_SKIP: continue
+        kb = int(''.join(ch for ch in row[4] if ch.isdigit()) or 0)
+        b = apps.setdefault(name, {'name': name, 'rss': 0, 'pids': []}); b['rss'] += kb * 1024; b['pids'].append(int(row[1]))
+    return sorted(apps.values(), key=lambda a: a['rss'], reverse=True)
+
+
+def _win_alive(pid):
+    import ctypes
+    h = ctypes.windll.kernel32.OpenProcess(0x1000 | 0x00100000, False, int(pid))   # QUERY_LIMITED_INFORMATION | SYNCHRONIZE
+    if not h: return False
+    try: return ctypes.windll.kernel32.WaitForSingleObject(h, 0) == 0x102   # WAIT_TIMEOUT: still running
+    finally: ctypes.windll.kernel32.CloseHandle(h)
 
 HEADROOM_BYTES = 2 * 1024 ** 3
 PS_ARGV = ['ps', '-eo', 'pid,uid,rss,comm,args', '--no-headers']
@@ -75,6 +105,9 @@ def parse_ps(text, uid):
 
 
 def list_apps(uid=None, run=None):
+    if IS_WIN and run is None:
+        try: return _win_list()
+        except Exception: return []
     uid = os.getuid() if uid is None else uid
     code, out, _err = run_host(PS_ARGV, run)
     if code != 0:
@@ -83,6 +116,14 @@ def list_apps(uid=None, run=None):
 
 
 def mem_available_bytes():
+    if IS_WIN:
+        import ctypes
+        class MS(ctypes.Structure):
+            _fields_ = [('dwLength', ctypes.c_ulong), ('dwMemoryLoad', ctypes.c_ulong), ('ullTotalPhys', ctypes.c_ulonglong), ('ullAvailPhys', ctypes.c_ulonglong),
+                        ('ullTotalPageFile', ctypes.c_ulonglong), ('ullAvailPageFile', ctypes.c_ulonglong), ('ullTotalVirtual', ctypes.c_ulonglong),
+                        ('ullAvailVirtual', ctypes.c_ulonglong), ('ullAvailExtendedVirtual', ctypes.c_ulonglong)]
+        m = MS(); m.dwLength = ctypes.sizeof(MS)
+        return int(m.ullAvailPhys) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else 0
     try:
         for line in open('/proc/meminfo', encoding='utf-8'):
             if line.startswith('MemAvailable:'):
@@ -106,6 +147,7 @@ def plan(apps, need_bytes, have_bytes, headroom=HEADROOM_BYTES):
 
 
 def process_alive(pid):
+    if IS_WIN: return _win_alive(pid)
     return os.path.exists(f'/proc/{int(pid)}')
 
 
@@ -120,7 +162,10 @@ def close_apps(apps, uid=None, run=None, wait=None, alive=None, clock=None):
         if not mine:
             continue
         for pid in mine:
-            run_host(['kill', '-TERM', str(pid)], run)
+            if IS_WIN and run is None:
+                subprocess.run([os.path.join(SYS32, 'taskkill.exe'), '/PID', str(int(pid))], capture_output=True, timeout=10, creationflags=0x08000000)
+            else:
+                run_host(['kill', '-TERM', str(pid)], run)
         deadline = now() + 10
         left = list(mine)
         while left and now() < deadline:

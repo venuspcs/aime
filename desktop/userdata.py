@@ -14,6 +14,9 @@ def data_dir():
     override = os.environ.get('AIME_DATA_DIR')
     if override:
         return override
+    if os.name == 'nt':   # 3.1.0 Windows: %APPDATA%\\AIME\\data, same folder as the server
+        import winplat
+        return winplat.data_dir()
     base = os.environ.get('XDG_DATA_HOME') or os.path.join(os.path.expanduser('~'), '.local', 'share')
     return os.path.join(base, 'aime')
 

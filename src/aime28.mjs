@@ -1,5 +1,6 @@
 // AIME 2.8.0: save locations, web bots that really check, Hugging Face file picker, LAN web chat with a PIN,
 // Hardware (boards, GPU, drive speed, repair checks, GPU compute), Gutenberg ebooks, ZIM updates, Ask Cyberdeck, MOBI.
+import * as W28 from './win28.mjs'   // 3.1.0 Windows helpers (unused on Linux)
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import http from 'node:http'; import crypto from 'node:crypto'; import zlib from 'node:zlib'
 import { spawnSync, spawn } from 'node:child_process'
 import { parseDdg } from './research.mjs'
@@ -252,11 +253,12 @@ export function lanSubnets(ifaces = os.networkInterfaces()) {
 export function ufwLine(subnet, port) { return 'sudo ufw allow from ' + subnet + ' to any port ' + port + ' proto tcp' }
 let _ufw = { at: 0, v: 'unknown' }
 export function ufwState() {
+  if (W28.IS_WIN) return 'windows'   // 3.1.0: Windows Firewall, not ufw
   if (Date.now() - _ufw.at < 60000) return _ufw.v
   let v = 'unknown'; try { const r = hostRun('systemctl', ['is-active', 'ufw'], { timeout: 4000 }); const o = r.out.trim(); v = o === 'active' ? 'active' : (o === 'inactive' || o === 'unknown' || /could not be found|not-found/.test(r.err) ? 'inactive' : 'unknown') } catch {}
   _ufw = { at: Date.now(), v }; return v
 }
-export function firewallInfo(port) { const subnets = lanSubnets(); return { ufw: ufwState(), subnets, lines: subnets.map(s => ufwLine(s, port)) } }
+export function firewallInfo(port) { const subnets = lanSubnets(); if (W28.IS_WIN) return W28.firewallWin(subnets, port); return { ufw: ufwState(), subnets, lines: subnets.map(s => ufwLine(s, port)) } }
 export function lanUrls(port) { const out = []; for (const l of Object.values(os.networkInterfaces())) for (const a of l || []) if (a.family === 'IPv4' && !a.internal) out.push('http://' + a.address + ':' + port + '/'); return out }
 
 // ---------------- host commands (Flatpak: flatpak-spawn --host; never root)
@@ -284,7 +286,7 @@ export function hostRunAsync(cmd, args = [], { timeout = 20000 } = {}) {
     p.on('close', code => finish(code))
   })
 }
-export function hostHas(cmd) { return hostRun('sh', ['-c', 'command -v ' + cmd.replace(/[^\w.+-]/g, '')], { timeout: 5000 }).ok }
+export function hostHas(cmd) { if (W28.IS_WIN) return !!W28.whichWin(cmd); return hostRun('sh', ['-c', 'command -v ' + cmd.replace(/[^\w.+-]/g, '')], { timeout: 5000 }).ok }
 
 // ---------------- B Hardware: boards
 export const BOARDS = { '2341': 'Arduino', '2a03': 'Arduino', '1a86:7523': 'CH340 USB serial (Arduino clone / ESP)', '1a86:55d4': 'CH9102 USB serial (ESP32)', '10c4:ea60': 'CP210x USB serial (ESP32/ESP8266)', '0403:6001': 'FTDI USB serial', '303a': 'Espressif ESP32-S2/S3/C3 (native USB)', '239a': 'Adafruit board', '2e8a': 'Raspberry Pi Pico (RP2040)' }
@@ -302,13 +304,19 @@ export const TOOLS = [
   { id: 'avrdude', name: 'avrdude', check: 'avrdude', manual: 'sudo apt install avrdude' },
   { id: 'tio', name: 'tio serial monitor', check: 'tio', manual: 'sudo apt install tio' },
 ]
-export function toolStatus() { return TOOLS.map(t => ({ id: t.id, name: t.name, installed: hostHas(t.check), canInstall: !!t.install, manual: t.manual || '' })) }
+export function toolStatus() { if (W28.IS_WIN) return TOOLS.map(t => ({ id: t.id, name: t.name, installed: hostHas(t.check === 'esptool.py' ? 'esptool' : t.check), canInstall: false, manual: W28.WIN_TOOL_HELP[t.id] || '' })); return TOOLS.map(t => ({ id: t.id, name: t.name, installed: hostHas(t.check), canInstall: !!t.install, manual: t.manual || '' })) }
 export function installTool(id) {
+  if (W28.IS_WIN) throw new Error('On Windows, install it yourself (no admin needed): ' + (W28.WIN_TOOL_HELP[id] || 'see the tool\'s website'))
   const t = TOOLS.find(x => x.id === id); if (!t || !t.install) throw new Error('AIME cannot install that one for you (it needs sudo); run: ' + (t ? t.manual : '?'))
   if (/pipx/.test(t.install) && !hostHas('pipx')) throw new Error('pipx is missing. Run: sudo apt install pipx')
   const arch = process.arch === 'arm64' ? 'ARM64' : '64bit'; return hostRun('bash', ['-lc', t.install.replace('ARCH', arch)], { timeout: 600000 })
 }
 export function firmwareBackupCmd(board, port, file) {
+  if (W28.IS_WIN) {   // 3.1.0 Windows: COM ports; esptool and avrdude from PATH (absolute folders only)
+    if (!/^COM\d{1,3}$/.test(String(port))) throw new Error('pick a serial port like COM3')
+    const tool = W28.whichWin(board.esp ? 'esptool' : 'avrdude'); if (!tool) throw new Error((board.esp ? 'esptool' : 'avrdude') + ' is not installed. Run: ' + W28.WIN_TOOL_HELP[board.esp ? 'esptool' : 'avrdude'])
+    return board.esp ? [tool, ['--port', port, 'read_flash', '0', 'ALL', file]] : [tool, ['-c', 'arduino', '-p', 'm328p', '-P', port, '-b', '115200', '-U', 'flash:r:' + file + ':i']]
+  }
   if (!/^\/dev\/tty(USB|ACM)\d+$/.test(String(port))) throw new Error('pick a serial port like /dev/ttyUSB0')
   if (board.esp) return ['esptool.py', ['--port', port, 'read_flash', '0', 'ALL', file]]
   return ['avrdude', ['-c', 'arduino', '-p', 'm328p', '-P', port, '-b', '115200', '-U', 'flash:r:' + file + ':i']]
@@ -316,6 +324,7 @@ export function firmwareBackupCmd(board, port, file) {
 
 // ---------------- B Hardware: GPU live, drive speed, repair checks, compute offer
 export function gpuLive() {
+  if (W28.IS_WIN) return W28.gpuLiveWin()
   let r = spawnSync('nvidia-smi', ['--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total,power.draw,fan.speed,clocks.sm', '--format=csv,noheader,nounits'], { encoding: 'utf8', timeout: 5000 })
   if (r.status !== 0) { const h = hostRun('nvidia-smi', ['--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total,power.draw,fan.speed,clocks.sm', '--format=csv,noheader,nounits'], { timeout: 5000 }); r = { status: h.ok ? 0 : 1, stdout: h.out } }
   if (r.status === 0 && r.stdout.trim()) return r.stdout.trim().split('\n').map(l => { const [name, temp, util, used, total, power, fan, clock] = l.split(',').map(s => s.trim()); return { vendor: 'nvidia', name, tempC: +temp, usePct: +util, memUsedMiB: +used, memTotalMiB: +total, powerW: +power || 0, fanPct: +fan || 0, clockMHz: +clock || 0 } })
@@ -329,6 +338,7 @@ export function gpuLive() {
 }
 export function parseDdRate(s) { const m = String(s || '').match(/copied,\s*([\d.]+)\s*s,\s*([\d.]+)\s*([kMG]?B)\/s/); if (!m) return 0; const k = { B: 1e-6, kB: 1e-3, MB: 1, GB: 1000 }[m[3]] || 1; return +(+m[2] * k).toFixed(1) }
 export function driveSpeed(dir, mb = 256) {
+  if (W28.IS_WIN) return W28.driveSpeedWin(dir, mb)
   const f = path.join(dir, '.aime-speedtest-' + process.pid); fs.accessSync(dir, fs.constants.W_OK)
   try {
     let w = spawnSync('dd', ['if=/dev/zero', 'of=' + f, 'bs=4M', 'count=' + Math.ceil(mb / 4), 'oflag=direct', 'conv=fsync'], { encoding: 'utf8', timeout: 120000 })
@@ -353,6 +363,7 @@ export function liveBootFrom(cmdline, runLive) {
   return { live: false, why: 'installed system' }
 }
 export function liveBoot() {
+  if (W28.IS_WIN) return { live: false, why: 'Windows' }
   let cmd = ''; try { cmd = fs.readFileSync('/proc/cmdline', 'utf8') } catch {}
   let runLive = false; try { runLive = hostRun('test', ['-d', '/run/live'], { timeout: 4000 }).ok } catch {}
   return liveBootFrom(cmd, runLive)
@@ -360,6 +371,7 @@ export function liveBoot() {
 export function repairChecks() { return REPAIR_CHECKS.map(([name, cmd, args]) => { const r = hostRun(cmd, args, { timeout: 15000 }); return { name, cmd: cmd + ' ' + args.join(' '), ok: r.ok, out: (r.out || r.err).slice(0, 3000) } }) }
 export const REPAIR_TOOLS = ['gparted', 'testdisk', 'boot-repair', 'gnome-disks', 'cyberdeck-boot-repair']
 export function computeOffer(gpus, osr = '') {
+  if (W28.IS_WIN) return W28.computeOfferWin(gpus)
   const vendor = (gpus.find(g => g.vendor !== 'intel') || gpus[0] || {}).vendor || 'none'; const deb = /debian|ubuntu|cyberdeck/i.test(osr)
   const st = { vendor, nvidiaSmi: hostHas('nvidia-smi'), nvcc: hostHas('nvcc'), rocminfo: hostHas('rocminfo'), vulkan: hostHas('vulkaninfo') }
   const steps = []

@@ -1,5 +1,6 @@
 // AIME 2.8.6: map labels + town search, GPS "you are here", Team file edits (approve/undo), shared Team tasks, bot image step, weekly security check.
 import fs from 'node:fs'; import path from 'node:path'; import net from 'node:net'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process'
+import { windowsNameOk } from './guard.mjs'   // 3.1.0 Windows path checks
 
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return d } }
 const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(v, null, 1), { mode: 0o600 }); fs.chmodSync(f + '.tmp', 0o600); fs.renameSync(f + '.tmp', f) }   // 2.8.7: team edits, shared tasks and LAN scan results are private
@@ -81,6 +82,8 @@ export async function gpsRead({ hostRun, timeout = 4000 } = {}) {
 export function safeJoin(root, rel) {
   const r = String(rel || '').replace(/\\/g, '/').trim()
   if (!r || r.startsWith('/') || r.split('/').some(p => p === '..' || p === '') || r.includes('\0') || r.length > 300) throw new Error('file path must be inside the project folder: ' + rel)
+  // 3.1.0 Windows: no drive letters ("C:x"), alternate data streams, trailing dots or device names (CON, NUL, COM1...).
+  if (process.platform === 'win32' && !windowsNameOk(r)) throw new Error('file path must be inside the project folder: ' + rel)
   const full = path.resolve(root, r); const rr = path.resolve(root)
   if (!full.startsWith(rr + path.sep)) throw new Error('file path must be inside the project folder: ' + rel)
   let p = full; while (p.length > rr.length) { try { if (fs.lstatSync(p).isSymbolicLink()) throw new Error('links are not allowed: ' + rel) } catch (e) { if (e.code !== 'ENOENT') throw e } p = path.dirname(p) }

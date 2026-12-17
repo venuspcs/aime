@@ -2,6 +2,7 @@
 // (all in VRAM, split with RAM, or streamed from a fast drive with MoE experts left on disk), and keeps
 // chat/prompt caches on the fastest drive so they reload quickly. Read-only probing; no root.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'
+import { winHardware } from './winhw.mjs'
 
 export const SPEED = { optane: 4, nvme: 3, ssd: 2, hdd: 1, other: 0 }
 const OPTANE = /optane|\bMEMPEK|SSDPE21|SSDPED1|SSDPEL1|900P|905P|P4800X|P5800X|H10|H20/i
@@ -24,6 +25,8 @@ export function baseDevice(dev) {
 }
 
 export function listDrives({ sys = '/sys/block', mounts = '/proc/mounts' } = {}) {
+  // 3.1.0 Windows: no /sys; the cached CIM probe (Get-PhysicalDisk + Get-Partition) gives the same shape.
+  if (process.platform === 'win32' && sys === '/sys/block') return (winHardware()?.drives || []).map(d => ({ ...d, mounts: d.mounts.map(m => ({ ...m })) }))
   let names = []; try { names = fs.readdirSync(sys) } catch { return [] }
   const mtext = rd(mounts)
   const byDev = {}
@@ -56,6 +59,11 @@ export function fastestDrive(drives) { return (drives || []).filter(d => d.mount
 export function driveForPath(p, drives) {
   let best = null, len = -1
   for (const d of drives || []) for (const m of d.mounts) {
+    if (process.platform === 'win32' && /^[A-Za-z]:\\/.test(m.mount)) {
+      const mp = m.mount.toLowerCase(), q = String(p).replace(/\//g, '\\').toLowerCase() + '\\'
+      if (q.startsWith(mp) && mp.length > len) { best = d; len = mp.length }
+      continue
+    }
     const mp = m.mount.endsWith('/') ? m.mount : m.mount + '/'
     if ((String(p) + '/').startsWith(mp) && mp.length > len) { best = d; len = mp.length }
   }

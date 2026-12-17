@@ -18,6 +18,8 @@ export function inFlatpak() {
   return fs.existsSync('/.flatpak-info') || process.env.AIME_FLATPAK === '1'
 }
 export function hostCmd(cmd, args = []) {
+  // 3.1.0 Windows: absolute System32 path, never a PATH or current-directory lookup.
+  if (IS_WINDOWS && cmd === 'nvidia-smi') return [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'nvidia-smi.exe'), args]
   // The agent never gets a host sudo/pkexec, including via flatpak-spawn --host.
   if (PRIV.test(baseName(cmd)) || args.some(a => PRIV.test(baseName(a)))) throw new Error('host privilege tools are not available to the agent')
   // Prefer the copies of dsh/rea bundled in the Flatpak; only fall back to the host's.
@@ -37,7 +39,7 @@ export function hostCmd(cmd, args = []) {
 }
 
 async function has(cmd, args = ['--version']) {
-  try { const [c, a] = hostCmd(cmd, args); const { stdout } = await run(c, a, { timeout: 8000, shell: IS_WINDOWS }); return stdout.trim().split('\n')[0] } catch { return null }
+  try { const [c, a] = hostCmd(cmd, args); const { stdout } = await run(c, a, { timeout: 8000 }); return stdout.trim().split('\n')[0] } catch { return null }
 }
 async function ollamaApi(url) { try { const r = await fetch(url.replace(/\/v1\/?$/, '') + '/api/version', { signal: AbortSignal.timeout(2000) }); return (await r.json()).version } catch { return null } }
 
@@ -58,6 +60,8 @@ export function plan(status) {
   if (!status.ollama.api) steps.push(IS_WINDOWS
     ? { dep: 'ollama', cmd: 'winget install --id Ollama.Ollama -e --accept-package-agreements' }
     : { dep: 'ollama', root: true, cmd: 'install-ollama', note: 'The allowlisted helper installs the distro package when one exists. It does not download a root script.' })
+  // 3.1.0 Windows: dsh and rea only run agent jobs, which need the Linux sandbox. Windows has none yet, so AIME does not install them.
+  if (IS_WINDOWS) return steps
   if (!status.dsh) steps.push({ dep: 'dsh', cmd: inFlatpak() ? 'missing from this Flatpak; reinstall AIME' : 'npm install -g --prefix ~/.local @deepseek-ai/dsh@0.2.2-rc.5' })
   if (!status.rea) steps.push({ dep: 'rea', cmd: inFlatpak() ? 'missing from this Flatpak; reinstall AIME' : 'npm install -g --prefix ~/.local rea-agents@6.10.1' })
   return steps
@@ -70,7 +74,8 @@ export async function install(step, consent) {
   if (!consent) throw new Error('consent required')
   if (step.root || ROOT_RE.test(step.cmd || '') || /[;&|`$<>\n]/.test(step.cmd || '')) return { ok: false, needsRoot: true, cmd: step.cmd, note: 'This step needs root or a shell. AIME does not run it; approve the allowlisted helper in the app, or run it yourself.' }
   if (step.cmd.startsWith('(')) return { ok: true, skipped: true }
-  const [c, a] = IS_WINDOWS ? ['powershell', ['-NoProfile', '-Command', step.cmd]] : hostCmd('sh', ['-c', step.cmd])
-  const { stdout, stderr } = await run(c, a, { timeout: 15 * 60_000 })
+  // 3.1.0 Windows: the full System32 path, so a powershell.exe in the working folder or on PATH is never picked up.
+  const [c, a] = IS_WINDOWS ? [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', step.cmd]] : hostCmd('sh', ['-c', step.cmd])
+  const { stdout, stderr } = await run(c, a, IS_WINDOWS ? { timeout: 15 * 60_000, windowsHide: true } : { timeout: 15 * 60_000 })
   return { ok: true, stdout, stderr }
 }

@@ -2,9 +2,11 @@
 // Sensor reads are injectable so tests never touch a real GPU.
 import { hasNvidiaCard } from './nvidia.mjs'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { hostCmd } from './deps.mjs'
+import { winHardware } from './winhw.mjs'
 
 export const CHECK_TIERS = [
   { id: 'cpu', ms: 90_000 },
@@ -251,19 +253,40 @@ function readHwmon() {
   return out
 }
 
+// 3.1.0 Windows: the same profile shape from node:os (no /proc). Page file is not reported as swap.
+function winProcText() {
+  const cpuinfo = os.cpus().map((c, i) => 'processor\t: ' + i + '\nmodel name\t: ' + c.model + '\n').join('\n')
+  const meminfo = 'MemTotal: ' + Math.round(os.totalmem() / 1024) + ' kB\nMemAvailable: ' + Math.round(os.freemem() / 1024) + ' kB\n'
+  return { cpuinfo, meminfo, swaps: '' }
+}
+
 export function readMachine() {
-  return buildProfile({
-    cpuinfo: readText('/proc/cpuinfo'),
-    meminfo: readText('/proc/meminfo'),
-    swaps: readText('/proc/swaps'),
+  const w = process.platform === 'win32' ? winProcText() : null
+  const profile = buildProfile({
+    cpuinfo: w ? w.cpuinfo : readText('/proc/cpuinfo'),
+    meminfo: w ? w.meminfo : readText('/proc/meminfo'),
+    swaps: w ? w.swaps : readText('/proc/swaps'),
     nvidiaCsv: runNvidia(),
-    amd: readAmdCard(),
-    hwmon: readHwmon(),
+    amd: w ? null : readAmdCard(),
+    hwmon: w ? [] : readHwmon(),
     now: Date.now(),
   })
+  return w ? withWindows(profile, winHardware()) : profile
+}
+
+// 3.1.0 Windows: GPUs from CIM (nvidia-smi still wins for NVIDIA), the page file as swap, ACPI thermal zone as CPU temp.
+export function withWindows(profile, win) {
+  if (!win) return profile
+  const nvidia = profile.gpus.find(g => g.vendor === 'nvidia')
+  const gpus = [...(nvidia ? [nvidia] : []), ...win.gpus.filter(g => !(nvidia && g.vendor === 'nvidia'))]
+  const temps = { ...profile.temps, cpuC: win.temps?.cpuC ?? null }
+  if (win.temps?.cpuSource) temps.cpuSource = win.temps.cpuSource
+  if (nvidia?.tempC) temps.gpuC = nvidia.tempC
+  return { ...profile, gpus, swap: win.swap, temps }
 }
 
 export function readSwap() {
+  if (process.platform === 'win32') return winHardware()?.swap || { present: false, zram: false, pagefile: true, totalGB: 0 }
   return swapFromProc(readText('/proc/swaps'))
 }
 
@@ -288,9 +311,12 @@ export function profileText(profile) {
   const lines = []
   if (profile.cpu?.model) lines.push(`CPU ${profile.cpu.model} (${profile.cpu.threads || '?'} threads)`)
   if (profile.ram) lines.push(`RAM ${profile.ram.totalGB} GB, ${profile.ram.availGB} GB free`)
-  if (profile.swap) lines.push(profile.swap.present ? `Swap ${profile.swap.totalGB} GB${profile.swap.zram ? ' including zram' : ''}` : 'No swap or zram')
-  lines.push(gpu ? `GPU ${gpu.vendor} ${gpu.model}, ${gpu.vramTotalGB} GB VRAM, ${gpu.vramFreeGB} GB free${gpu.pcie ? ', ' + gpu.pcie : ''}${gpu.powerLimitW ? ', ' + gpu.powerLimitW + ' W' : ''}` : 'No GPU reported')
-  if (profile.temps) lines.push(`Temps CPU ${profile.temps.cpuC ?? '-'}°C, GPU ${profile.temps.gpuC ?? '-'}°C`)
+  if (profile.swap?.pagefile) lines.push(profile.swap.present ? 'Page file (Windows swap) ' + profile.swap.totalGB + ' GB' + (profile.swap.usedGB ? ', ' + profile.swap.usedGB + ' GB in use' : '') : 'No page file (Windows swap is off)')
+  else if (profile.swap) lines.push(profile.swap.present ? `Swap ${profile.swap.totalGB} GB${profile.swap.zram ? ' including zram' : ''}` : 'No swap or zram')
+  if (gpu?.shared) lines.push('GPU ' + gpu.model + ' (integrated, shares system RAM' + (gpu.sharedGB ? ', up to ' + gpu.sharedGB + ' GB' : '') + ')')
+  else lines.push(gpu ? `GPU ${gpu.vendor} ${gpu.model}, ${gpu.vramTotalGB} GB VRAM, ${gpu.vramFreeGB} GB free${gpu.pcie ? ', ' + gpu.pcie : ''}${gpu.powerLimitW ? ', ' + gpu.powerLimitW + ' W' : ''}` : 'No GPU reported')
+  if (profile.temps?.cpuSource === 'acpi' || (profile.swap?.pagefile && profile.temps?.cpuC == null)) lines.push('Temps ' + (profile.temps.cpuC == null ? 'not exposed by Windows to this user' : 'system (ACPI) ' + profile.temps.cpuC + '°C') + (profile.temps.gpuC != null ? ', GPU ' + profile.temps.gpuC + '°C' : ''))
+  else if (profile.temps) lines.push(`Temps CPU ${profile.temps.cpuC ?? '-'}°C, GPU ${profile.temps.gpuC ?? '-'}°C`)
   if (profile.limits) lines.push(`Safe limits: ${Math.round(profile.limits.maxVramFraction * 100)}% of VRAM, ${profile.limits.maxParallelModels} model${profile.limits.maxParallelModels === 1 ? '' : 's'} at a time, context ${profile.limits.maxContext}`)
   if (profile.uncleanTier) lines.push(`The last hardware check stopped during ${profile.uncleanTier}. That tier is marked unsafe.`)
   return lines.join('\n')
