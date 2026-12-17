@@ -1,8 +1,10 @@
 # AIME 3.1.0
 
-Offline AI for your own Linux computers, now with Private Shared Memory: your saved facts, preferences and notes on all your computers, end-to-end encrypted, on any network. Chat, write and run code, search your files and ZIM libraries, make images, and link machines so they share the work, without sending your data to the cloud.
+AIME, the offline AI super-agent, for your own Linux computers, now with Private Shared Memory: your saved facts, preferences and notes on all your computers, end-to-end encrypted, on any network. Chat, write and run code, search your files and ZIM libraries, make images, and link machines so they share the work, without sending your data to the cloud.
 
 Free and open source.
+
+**Watch the demo:** [AIME 3.1.0 Private Shared Memory on YouTube](https://youtu.be/HMmX4LKE3-I)
 
 ## Downloads
 
@@ -12,7 +14,8 @@ Free and open source.
   - `SHA256SUMS`
 
 ```
-__SUMS__
+2f00f888743093ba38eb2a520518938b162b06ba3596a747067ffd5513d711ff  AIME-3.1.0-x86_64.flatpak
+547b0786268a670d3dad5764b2661856ef9583c3760bfd1351199011e00c0011  AIME-3.1.0-aarch64.flatpak
 ```
 
 ## Install

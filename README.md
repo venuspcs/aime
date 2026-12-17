@@ -1,12 +1,18 @@
-# AIME: Offline AI Agent
+# AIME: the offline AI super-agent
 
-**Meet AIME (say "Amy").** She is free, private AI that lives on your own computer. Chat, write and run code, search your offline library, read maps, make pictures, and link your computers so they share the work, all with local models and no account, no subscription and no cloud.
+**Meet AIME (say "Amy"), the offline AI super-agent.** She is free, private AI that lives on your own computer. Chat, write and run code, search your offline library, read maps, make pictures, and link your computers so they share the work, all with local models and no account, no subscription and no cloud.
 
 Built by a disabled Navy veteran. Free and open source.
 
 **Current version: AIME 3.1.0** (released December 17, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi).
 
-[Download AIME 3.1.0](https://github.com/venuspcs/aime/releases/tag/v3.1.0) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Download AIME 3.1.0](https://github.com/venuspcs/aime/releases/tag/v3.1.0) · [Watch the AIME 3.1.0 demo](https://youtu.be/HMmX4LKE3-I) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+
+## Watch the demo: AIME 3.1.0 Private Shared Memory
+
+[![Watch the AIME 3.1.0 Private Shared Memory demo on YouTube](https://img.youtube.com/vi/HMmX4LKE3-I/hqdefault.jpg)](https://youtu.be/HMmX4LKE3-I)
+
+**[Watch the AIME 3.1.0 demo on YouTube](https://youtu.be/HMmX4LKE3-I)**: see Private Shared Memory carry what you tell AIME from one computer to another, end-to-end encrypted.
 
 ## Screenshots
 
@@ -80,8 +86,8 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
    ```
 2. Download the file for your CPU from the [AIME 3.1.0 release](https://github.com/venuspcs/aime/releases/tag/v3.1.0), plus `SHA256SUMS`, into the same folder:
-   - `AIME-3.1.0-x86_64.flatpak` for Intel and AMD PCs (about __SIZE_X86__)
-   - `AIME-3.1.0-aarch64.flatpak` for ARM64 and Raspberry Pi (about __SIZE_ARM__)
+   - `AIME-3.1.0-x86_64.flatpak` for Intel and AMD PCs (about 304 MB)
+   - `AIME-3.1.0-aarch64.flatpak` for ARM64 and Raspberry Pi (about 289 MB)
 3. Check the download (it should say `OK` next to your file):
    ```sh
    sha256sum -c --ignore-missing SHA256SUMS
@@ -95,7 +101,8 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
 Checksums:
 
 ```
-__SUMS__
+2f00f888743093ba38eb2a520518938b162b06ba3596a747067ffd5513d711ff  AIME-3.1.0-x86_64.flatpak
+547b0786268a670d3dad5764b2661856ef9583c3760bfd1351199011e00c0011  AIME-3.1.0-aarch64.flatpak
 ```
 
 Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.0.2 on, use **About > Check for updates**; on 3.0.0 or older, install 3.0.2 once with the steps above. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
