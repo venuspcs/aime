@@ -101,8 +101,8 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
 Checksums:
 
 ```
-610bc0eb8b5c81b00f117c978f72ac12bd02a2a4e7e939042a8835a990bda540  AIME-3.2.1-x86_64.flatpak
-a4c76bf0f91eedca227283695ed0e530819a4283b8b06547fc00c1c9f0ca6c3b  AIME-3.2.1-aarch64.flatpak
+25b03a9436002c8033090b1ede04fb5eafe2d0a431a2c8b508868de2142a0837  AIME-3.2.1-x86_64.flatpak
+40e179f9adc459d28dfa3f2ac10d493b81494fc5553f35189daaca4c3c7dfc02  AIME-3.2.1-aarch64.flatpak
 ```
 
 Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.0.2 on, use **About > Check for updates**; on 3.0.0 or older, install 3.0.2 once with the steps above. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
@@ -129,8 +129,8 @@ AIME 3.2.1 is a native Windows desktop app: the same PyQt6 window as on Linux, w
 Checksums:
 
 ```
-5b247518d72e1df4ec19dde952fac06378145c7bf11e83cb88424accdf4aa4ca  AIME-3.2.1-win-x64.msi
-4d59f9d3209a7006110d4bdd8c21e4380eaaf177bd0a0bc86b9ce393369fbb36  AIME-3.2.1-win-x64.zip
+34d9fc68a9d092e5817d2ee317cc93996d888c9c35b35534c01b7a211f95ab71  AIME-3.2.1-win-x64.msi
+3206e4ed89c54ca51ed41fd96ac4c190b702158fc2b6570b59023647403c9a17  AIME-3.2.1-win-x64.zip
 ```
 
 Good to know on Windows:
