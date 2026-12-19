@@ -6,7 +6,13 @@ Built by a disabled Navy veteran. Free and open source.
 
 **Current version: AIME 3.2.1** (released December 19, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
 
-[Download AIME 3.2.1](https://github.com/venuspcs/aime/releases/tag/v3.2.1) · [Watch the AIME 3.1.0 demo](https://youtu.be/HMmX4LKE3-I) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Download AIME 3.2.1](https://github.com/venuspcs/aime/releases/tag/v3.2.1) · [Watch the Cyberdeck OS 2 walkthrough](https://youtu.be/j5BixHKhTME) · [Watch the AIME 3.1.0 demo](https://youtu.be/HMmX4LKE3-I) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+
+## Watch: Cyberdeck OS 2 - Your Private Digital Fortress
+
+[![Watch Cyberdeck OS 2: Your Private Digital Fortress on YouTube](https://img.youtube.com/vi/j5BixHKhTME/hqdefault.jpg)](https://youtu.be/j5BixHKhTME)
+
+**[Watch the full Cyberdeck OS 2 walkthrough on YouTube](https://youtu.be/j5BixHKhTME)**: see AIME, the offline AI super-agent, running on Cyberdeck OS 2 starting at [05:27](https://youtu.be/j5BixHKhTME?t=327), alongside CyberShield, CyberNAS and the Windows 11-style desktop.
 
 ## Watch the demo: AIME 3.1.0 Private Shared Memory
 
