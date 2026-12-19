@@ -49,7 +49,7 @@ class BotsPage(QWidget):
             run = QPushButton('Run'); run.clicked.connect(lambda _=False, p=prompt, n=name: self.run_bot(n, p)); row.addWidget(run)
             gv.addLayout(row); self.inputs[name] = e
             if name in WEB_BOTS:
-                out = QTextBrowser(); out.setOpenExternalLinks(True); out.setMaximumHeight(260); out.hide()
+                from linkguard import guard_browser; out = QTextBrowser(); guard_browser(out, self); out.setMaximumHeight(260); out.hide()
                 view = RunView(self.main, out); gv.addWidget(view); gv.addWidget(out); self.outputs[name] = out; self.views[name] = view
                 if not ARM_NO_IMAGES:
                     ib = QPushButton('Make an image for this (uses the image add-ons)'); ib.clicked.connect(lambda _=False, n=name, o=out: self.bot_image(n, o)); gv.addWidget(ib)   # 2.8.6
@@ -59,7 +59,7 @@ class BotsPage(QWidget):
         lab = QLabel('Give the team a bigger job. A planner splits it into steps, a worker does each step, and a reviewer checks the work and writes the final answer. It only writes text; it never runs commands or changes files.'); lab.setWordWrap(True); gv.addWidget(lab)
         self.team_task = QPlainTextEdit(); self.team_task.setPlaceholderText('e.g. Plan a 72-hour power-outage kit for two people on a $150 budget'); self.team_task.setMaximumHeight(70); gv.addWidget(self.team_task)
         row = QHBoxLayout(); self.team_web = QCheckBox('Check the web first'); row.addWidget(self.team_web); row.addStretch(1); tb = QPushButton('Run team'); tb.clicked.connect(self.run_team); row.addWidget(tb); gv.addLayout(row)
-        self.team_out = QTextBrowser(); self.team_out.setOpenExternalLinks(True); self.team_out.setMaximumHeight(320); self.team_out.hide()
+        from linkguard import guard_browser; self.team_out = QTextBrowser(); guard_browser(self.team_out, self); self.team_out.setMaximumHeight(320); self.team_out.hide()
         self.team_view = RunView(self.main, self.team_out); gv.addWidget(self.team_view); gv.addWidget(self.team_out)
         r8 = QHBoxLayout(); self.team_edit = QCheckBox('Workers may propose file edits (you approve each diff)'); r8.addWidget(self.team_edit)   # 2.8.6
         self.team_share = QCheckBox('Share the work with my linked AIME peers'); r8.addWidget(self.team_share); r8.addStretch(1); gv.addLayout(r8)
@@ -213,7 +213,7 @@ def _bp_refresh(self):
             if b.get('description'): lab = QLabel(b['description']); lab.setWordWrap(True); gv.addWidget(lab)
             row = QHBoxLayout(); e2 = QLineEdit(); e2.setPlaceholderText('What should it do?'); row.addWidget(e2, 1)
             run = QPushButton('Run'); ed = QPushButton('Edit'); de = QPushButton('Delete'); [row.addWidget(x) for x in (run, ed, de)]; gv.addLayout(row)
-            out = QTextBrowser(); out.setOpenExternalLinks(True); out.setMaximumHeight(260); out.hide(); view = RunView(self.main, out); gv.addWidget(view); gv.addWidget(out)
+            from linkguard import guard_browser; out = QTextBrowser(); guard_browser(out, self); out.setMaximumHeight(260); out.hide(); view = RunView(self.main, out); gv.addWidget(view); gv.addWidget(out)
             run.clicked.connect(lambda _=False, b=b, e2=e2, view=view: self.run_mine(b, e2.text().strip(), view))
             ed.clicked.connect(lambda _=False, b=b: self.edit_bot(b)); de.clicked.connect(lambda _=False, b=b: self.delete_bot(b))
             self.mine.addWidget(g)

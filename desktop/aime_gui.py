@@ -615,7 +615,7 @@ class Main(QMainWindow):
         self.zram_label = QLabel('No zram or swap is on. A large model is more likely to be killed.'); self.zram_label.setWordWrap(True)
         self.zram_btn = QPushButton('Compressed memory'); self.zram_btn.clicked.connect(self.open_zram)
         zb.addWidget(self.zram_label, 1); zb.addWidget(self.zram_btn); self.zram_bar.setVisible(False); v.addWidget(self.zram_bar)
-        self.view = QTextBrowser(); self.view.setOpenExternalLinks(True); v.addWidget(self.view, 1)
+        self.view = QTextBrowser(); from linkguard import guard_browser; guard_browser(self.view, self); v.addWidget(self.view, 1)
         self.planbar = QFrame(); self.planbar.setFrameShape(QFrame.Shape.StyledPanel); pb = QHBoxLayout(self.planbar); pb.setContentsMargins(8, 4, 8, 4)
         self.p_label = QLabel('No active job'); pb.addWidget(self.p_label, 1)
         self.b_go = QPushButton('▶ Go'); self.b_dl = QPushButton('⬇ Download'); self.p_which = QComboBox(); self.p_which.setAccessibleName('Suggested model')

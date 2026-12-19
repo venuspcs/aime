@@ -33,12 +33,50 @@ def voices_dir():
 
 VOICES = voices_dir()
 HF = 'https://huggingface.co'
-PIP = ['piper-tts', 'pywhispercpp', 'numpy', 'tqdm', 'requests', 'scipy', 'scikit-learn']
-if IS_WIN: PIP = PIP + ['sounddevice']   # 3.1.0: mic and speaker through PortAudio (WASAPI/MME) instead of parecord/paplay
-STT = {'tiny.en': dict(url=f'{HF}/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin', sha1='c78c86eb1a8faa21b369bcd33207cc90d64ae9df', mb=75),
-       'base.en': dict(url=f'{HF}/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin', sha1='137c40403d78fd54d454da0f9bd998f78703390c', mb=142)}
-VOICE_CATALOG = {n: dict(mb=63, base=f'{HF}/rhasspy/piper-voices/resolve/main/en/en_US/{who}/medium/{n}') for n, who in
-                 (('en_US-lessac-medium', 'lessac'), ('en_US-amy-medium', 'amy'), ('en_US-ryan-medium', 'ryan'))}
+PIP = [
+    'piper-tts==1.9.2',
+    'pywhispercpp==1.5.1',
+    'numpy==2.5.5',
+    'tqdm==4.70.2',
+    'requests==2.34.2',
+    'scipy==1.18.1',
+    'scikit-learn==1.10.0',
+]
+if IS_WIN: PIP = PIP + ['sounddevice==0.5.6']   # 3.1.0: mic and speaker through PortAudio (WASAPI/MME) instead of parecord/paplay
+WHISPER_COMMIT = '5359861c739e955e79d9a303bcbc70fb988958b1'
+PIPER_COMMIT = 'f91ed70ea42ea6cd64ed84e69e1d005dade0b9d7'
+STT = {
+    'tiny.en': dict(
+        url=f'{HF}/ggerganov/whisper.cpp/resolve/{WHISPER_COMMIT}/ggml-tiny.en.bin',
+        sha256='921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f',
+        mb=75,
+    ),
+    'base.en': dict(
+        url=f'{HF}/ggerganov/whisper.cpp/resolve/{WHISPER_COMMIT}/ggml-base.en.bin',
+        sha256='a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002',
+        mb=142,
+    ),
+}
+VOICE_CATALOG = {
+    'en_US-lessac-medium': dict(
+        mb=63,
+        base=f'{HF}/rhasspy/piper-voices/resolve/{PIPER_COMMIT}/en/en_US/lessac/medium/en_US-lessac-medium',
+        onnx_sha256='5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f',
+        json_sha256='efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0',
+    ),
+    'en_US-amy-medium': dict(
+        mb=63,
+        base=f'{HF}/rhasspy/piper-voices/resolve/{PIPER_COMMIT}/en/en_US/amy/medium/en_US-amy-medium',
+        onnx_sha256='cf9ccdec59f05adee47173f6fb4d89e8b0c5f30c178748d2572fe4efd1d2724c',
+        json_sha256='27490c2197e3e7b566b051fc0b1dae21200e72b44c209731419effdbbe0789e5',
+    ),
+    'en_US-ryan-medium': dict(
+        mb=63,
+        base=f'{HF}/rhasspy/piper-voices/resolve/{PIPER_COMMIT}/en/en_US/ryan/medium/en_US-ryan-medium',
+        onnx_sha256='33b53106e049f68a51f014e4fa10bf5a04e0f7d6668692dc05228cc4554c1d71',
+        json_sha256='d29061675e660113d51f81650e922134d94cab750271f9ce2bcb05121f925a60',
+    ),
+}
 DEFAULT_VOICE = 'en_US-lessac-medium'; DEFAULT_STT = ['tiny.en', 'base.en']
 
 
@@ -71,8 +109,8 @@ def plan(stt=None, voice=None):
     return steps
 
 
-def _download(url, dest, log, sha1=None):
-    os.makedirs(os.path.dirname(dest), exist_ok=True); tmp = dest + '.part'; h = hashlib.sha1()
+def _download(url, dest, log, sha256=None):
+    os.makedirs(os.path.dirname(dest), exist_ok=True); tmp = dest + '.part'; h = hashlib.sha256()
     with urllib.request.urlopen(url, timeout=60) as r, open(tmp, 'wb') as f:
         total = int(r.headers.get('content-length') or 0); got = 0; last = 0
         while True:
@@ -80,7 +118,8 @@ def _download(url, dest, log, sha1=None):
             if not b: break
             f.write(b); h.update(b); got += len(b)
             if total and got - last > 8 << 20: log(f'  {os.path.basename(dest)}: {got >> 20} / {total >> 20} MB'); last = got
-    if sha1 and h.hexdigest() != sha1: os.unlink(tmp); raise RuntimeError(f'checksum mismatch for {os.path.basename(dest)}')
+    if sha256 and h.hexdigest().lower() != sha256.lower():
+        os.unlink(tmp); raise RuntimeError(f'sha256 checksum mismatch for {os.path.basename(dest)}')
     os.replace(tmp, dest)
 
 
@@ -106,17 +145,6 @@ def install(steps, log=print):
             p = subprocess.run([PY, '-c', _py_code("from openwakeword.utils import download_models; download_models(model_names=['hey_jarvis_v0.1'])")], capture_output=True, text=True)
             if p.returncode: raise RuntimeError('wake-word model download failed: ' + p.stderr[-300:])
         elif k.startswith('stt:'):
-            n = k[4:]; _download(STT[n]['url'], os.path.join(WHISPER, f'ggml-{n}.bin'), log, STT[n]['sha1'])
+            n = k[4:]; _download(STT[n]['url'], os.path.join(WHISPER, f'ggml-{n}.bin'), log, STT[n]['sha256'])
         elif k.startswith('voice:'):
-            n = k[6:]; b = VOICE_CATALOG[n]['base']; folder = voices_dir(); os.makedirs(folder, exist_ok=True); _download(b + '.onnx.json', os.path.join(folder, n + '.onnx.json'), log); _download(b + '.onnx', os.path.join(folder, n + '.onnx'), log)
-        log('  done')
-
-
-if __name__ == '__main__':
-    a = sys.argv[1:]
-    opt = lambda f: [a[i + 1] for i, x in enumerate(a) if x == f and i + 1 < len(a)]
-    if not a or a[0] == 'status': print(json.dumps(status(), indent=1))
-    elif a[0] == 'plan': print(json.dumps(plan(opt('--stt') or None, (opt('--voice') or [None])[0]), indent=1))
-    elif a[0] == 'install':
-        if '--yes' not in a: sys.exit('install needs --yes (the app asks you first)')
-        install(plan(opt('--stt') or None, (opt('--voice') or [None])[0]))
+            n = k[6:]; v = VOICE_CATALOG[n]; b = v['base']; folder = voices_dir(); os.makedirs(folder, exist_ok=True)

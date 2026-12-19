@@ -19,7 +19,7 @@ import { loadSessionToken, bearerMatches, tokenEquals, cookieValue, newJobToken 
 import { appendAudit, splitRootRequests } from './rootqueue.mjs'
 import { pairingAcceptable, pairingProblem, newPairingSecret } from './pairing.mjs'
 import { goRequest, statusRequest, chooseGoModel, dedupeChain, chatPrefix, summaryWithSteps, tidySummary, formatJobLog, jobLogName, LIGHT_PEER_TIMEOUT_MS, activeJobReport, taskFromOffer, wantsNewProject } from './jobtext.mjs'
-import { discoverResult, parseHfModels, hfSearchTerms, hfUnfilteredTerms, hfRepoId, readHfCache, writeHfCache, pullAllowed, formatPullLine, removalPlan, UNFILTERED_RE } from './discover.mjs'
+import { discoverResult, parseHfModels, hfSearchTerms, hfUnfilteredTerms, hfRepoId, readHfCache, writeHfCache, pullAllowed, formatPullLine, removalPlan, validModelName, UNFILTERED_RE } from './discover.mjs'
 // UNFILTERED_RE imported from discover.mjs (2.9.2)
 import { formatLocal } from './localtime.mjs'
 import { readMemoryNotes, withMemory, memoryPath } from './memory.mjs'
@@ -588,7 +588,13 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
   const dir = projectDir(name)
   if (!fs.existsSync(dir)) {
     if (repo) {
-      execFileSync('git', ['clone', '--', safeRepoUrl(repo), dir])
+      try {
+        execFileSync('git', ['clone', '--', safeRepoUrl(repo), dir], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+      } catch (e) {
+        try { fs.rmSync(dir, { recursive: true, force: true }) } catch {}
+        const detail = String(e?.stderr || e?.message || 'git clone failed').trim()
+        throw Object.assign(new Error(`git clone failed: ${detail}`), { httpStatus: 502 })
+      }
       fs.rmSync(path.join(dir, '.aime'), { recursive: true, force: true })
     } else initProject(dir, asModel(model, cfg.defaultModel) || cfg.defaultModel)
   }
@@ -1371,7 +1377,7 @@ async function handle(req, res, surface) {
       res.writeHead(200, headers)
       return res.end(fs.readFileSync(path.join(HERE, '..', 'gui', 'index.html')))
     }
-    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: '3.1.0' })
+    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: '3.2.0' })
     if (surface === 'peer' && p === '/api/peer/team-work' && req.method === 'POST') { const b = await body(req); let c = await botCandidates(); if (!c.length) c = await botCandidates(true); if (!c.length) return send(res, 409, { error: 'no model installed' })
       try { const t = await ollamaChat(c, Array.isArray(b.messages) ? b.messages.slice(0, 12).map(m => ({ role: String(m.role || 'user').slice(0, 12), content: String(m.content || '').slice(0, 24000) })) : [], TEAM_STEP_MS - 30000); return send(res, 200, { text: t, model: lastChatModel, node: cfg.nodeName }) } catch (e) { return send(res, 502, { error: e.message }) } }
     if (p === '/api/peer/info') {
@@ -1450,7 +1456,11 @@ async function handle(req, res, surface) {
     if (p === '/api/hardware' && req.method === 'GET') return send(res, 200, hardwarePublic())
     if (p === '/api/hardware/check' && req.method === 'POST') return send(res, 200, startHardwareCheck())
     if (p === '/api/unload' && req.method === 'POST') { const b = await body(req); return send(res, 200, { unloaded: await M.unloadOthers(ollamaBase(), b.keep) }) }
-    if (p === '/api/ctx-variant' && req.method === 'POST') { const b = await body(req); return send(res, 200, { variant: await M.ensureCtxVariant(ollamaBase(), b.model) }) }
+    if (p === '/api/ctx-variant' && req.method === 'POST') {
+      const b = await body(req)
+      if (!validModelName(b?.model)) return send(res, 400, { error: 'invalid model name' })
+      return send(res, 200, { variant: await M.ensureCtxVariant(ollamaBase(), b.model, 16384, { strict: true }) })
+    }
     if (p === '/api/route' && req.method === 'POST') { const b = await body(req); const { cls, d } = await routeFor(b.task || '', M_isConv(b.task)); return send(res, 200, { class: cls, pick: d.pick && { provider: d.pick.provider, model: d.pick.model, node: d.pick.node, strength: d.pick.strength }, why: d.why, line: M.describe(d, cls), stronger: (d.stronger || []).map(c => c.model), skipped: (d.skipped || []).map(x => ({ model: x.c.model, why: x.fit.why })), candidates: (d.ranked || []).map(c => ({ model: c.model, node: c.node, strength: c.strength, caps: c.caps, fit: c.fit.why })) }) }
     if (p === '/api/models') return send(res, 200, await router.allModels())
     // 2.5.0 endpoints
@@ -1845,7 +1855,12 @@ async function handle(req, res, surface) {
       return send(res, 200, scanResponse(found, peerBook(), own))
     }
     send(res, 404, { error: 'not found' })
-  } catch (e) { if (!res.headersSent) send(res, e.status || 500, { error: e.message }); else res.end(); if (e.status === 413 || e.status === 408) req.destroy() }
+  } catch (e) {
+    const code = Number.isInteger(e?.httpStatus) ? e.httpStatus : (Number.isInteger(e?.status) && e.status >= 400 && e.status <= 599 ? e.status : 500)
+    if (!res.headersSent) send(res, code, { error: e?.message || String(e) })
+    else res.end()
+    if (code === 413 || code === 408) req.destroy()
+  }
 }
 
 const server = http.createServer((req, res) => handle(req, res, 'local'))

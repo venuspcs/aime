@@ -822,7 +822,8 @@ class LocalAiPage(QWidget):
         if mark['text']:
             name = f'{mark["text"]} — {name}'
         machine = 'Installed' if mark['state'] == 'installed' else f"{tool['fit_status']}: {tool['fit_reason']}"
-        values = (name, tool['summary'], size_text, tool['license'], machine)
+        from .catalog import pin_label
+        values = (name, f"[{pin_label(tool)}] {tool['summary']}", size_text, tool['license'], machine)
         for col, val in enumerate(values, start=1):
             item = QTableWidgetItem(val)
             if col == 1 and mark['state'] == 'installed':

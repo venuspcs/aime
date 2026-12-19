@@ -71,6 +71,7 @@ def _tools():
             'size_bytes': 5_200_000_000,
             'size_label': '~5.2 GB',
             'model': 'qwen3:8b',
+            'manifest_digest': 'sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41',
             'fit': dict(min_vram_mb=0, min_ram_mb=8000, min_disk_bytes=6_000_000_000, tight_vram_mb=6000, tight_ram_mb=12000),
         },
         {
@@ -84,6 +85,7 @@ def _tools():
             'size_bytes': 2_500_000_000,
             'size_label': '~2.5 GB',
             'model': 'qwen3:4b',
+            'manifest_digest': 'sha256:359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7',
             'fit': dict(min_ram_mb=6000, min_disk_bytes=3_000_000_000, tight_ram_mb=8000),
         },
         {
@@ -97,6 +99,7 @@ def _tools():
             'size_bytes': 2_000_000_000,
             'size_label': '~2.0 GB',
             'model': 'llama3.2:3b',
+            'manifest_digest': 'sha256:a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72',
             'fit': dict(min_ram_mb=4000, min_disk_bytes=2_500_000_000),
         },
         {
@@ -114,6 +117,7 @@ def _tools():
         },
         {
             'id': 'piper-default-voice',
+            'pinned': True,
             'name': 'Piper English voice (AIME speech)',
             'kind': 'piper-voice',
             'group': 'Speech',
@@ -181,6 +185,8 @@ def _tools():
             'id': 'cline',
             'name': 'Cline for VS Code / VSCodium',
             'kind': 'cline',
+            'extension_version': '4.1.30',
+            'pinned': True,
             'group': 'Coding',
             'summary': 'Open-source coding agent in VS Code or VSCodium, preset to the same local Ollama model AIME uses. Official VS Code, if you want it, comes from Cyberdeck OS Install Extras; this step only adds the extension and localhost settings.',
             'license': 'Apache-2.0 (Cline)',
@@ -237,3 +243,21 @@ WIN_ONLY_LINUX = {} if _sys.platform != 'win32' else {
     'voicebox': _LINUX, 'yue2': _LINUX, 'yue2-weights': _LINUX, 'freevideo': _LINUX,
     'hermes': 'Linux only in AIME 3.1.0 (Hermes Agent supports Linux and macOS, not native Windows).',
 }
+
+
+def is_pinned(tool):
+    """True when this offering verifies a pinned digest or exact version."""
+    if not isinstance(tool, dict):
+        return False
+    if tool.get('pinned') is True:
+        return True
+    art = tool.get('artifact') or {}
+    if isinstance(art, dict) and art.get('sha256'):
+        return True
+    if tool.get('manifest_digest'):
+        return True
+    return False
+
+
+def pin_label(tool):
+    return 'Pinned' if is_pinned(tool) else 'Not pinned'

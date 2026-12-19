@@ -329,11 +329,20 @@ def validate(path, mounts=None, xattr=None, dbus=None):
     A Flatpak file chooser returns a document-portal path. That is resolved to the
     host folder when the portal exposes it, and it is not treated as a system directory.
     """
+    if isinstance(path, str) and any(ch in path for ch in ('\n', '\r', '\x00')):
+        return {
+            'path': '', 'ok': False, 'writable': False, 'local': True,
+            'needs_root': False, 'warning': '',
+            'error': 'Folder path cannot contain line breaks or null bytes.', 'free_bytes': 0,
+        }
     path = storage_path(path, xattr=xattr, dbus=dbus)
     result = {
         'path': path, 'ok': False, 'writable': False, 'local': True,
         'needs_root': False, 'warning': '', 'error': '', 'free_bytes': 0,
     }
+    if any(ch in path for ch in ('\n', '\r', '\x00')):
+        result['error'] = 'Folder path cannot contain line breaks or null bytes.'
+        return result
     if _system_path(path):
         result['error'] = 'That folder is a system location. Choose a folder you own.'
         return result
@@ -484,20 +493,33 @@ def _env_paths(root):
     ], lay
 
 
+def _unit_env(key, value):
+    escaped = str(value).replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%')
+    return f'Environment="{key}={escaped}"'
+
+
+def _envd_line(key, value):
+    text = str(value)
+    if any(ch in text for ch in (' ', '\t', '"', "'", '$', chr(96), '\\', '#')):
+        escaped = text.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$').replace(chr(96), '\\' + chr(96))
+        return f'{key}="{escaped}"'
+    return f'{key}={text}'
+
+
 def _env_text(root):
     lay = layout(root)
     body = '\n'.join([
-        f'OLLAMA_MODELS={lay["ollama"]}',
-        f'HF_HOME={lay["hf"]}',
-        f'HUGGINGFACE_HUB_CACHE={os.path.join(lay["hf"], "hub")}',
-        f'AIME_TOOLS_DIR={lay["tools"]}',
-        f'AIME_VENVS={lay["venvs"]}',
+        _envd_line('OLLAMA_MODELS', lay["ollama"]),
+        _envd_line('HF_HOME', lay["hf"]),
+        _envd_line('HUGGINGFACE_HUB_CACHE', os.path.join(lay["hf"], "hub")),
+        _envd_line('AIME_TOOLS_DIR', lay["tools"]),
+        _envd_line('AIME_VENVS', lay["venvs"]),
         '',
     ])
     dropin = '\n'.join([
         '[Service]',
-        f'Environment=OLLAMA_MODELS={lay["ollama"]}',
-        f'Environment=HF_HOME={lay["hf"]}',
+        _unit_env('OLLAMA_MODELS', lay["ollama"]),
+        _unit_env('HF_HOME', lay["hf"]),
         '',
     ])
     return body, dropin

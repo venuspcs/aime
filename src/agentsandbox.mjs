@@ -31,16 +31,27 @@ export const PORTAL_ENV_KEYS = ['AIME_LLM_KEY', 'AIME_JOB_ID', 'AIME_JOB_TOKEN',
 
 export function probeArgs() {
   const source = `
+const fs = require('fs')
 const { spawnSync } = require('child_process')
 const host = spawnSync('/usr/bin/flatpak-spawn', ['--host', '/bin/true'], { timeout: 2000 })
-console.log(host.status === 0 ? 'HOST_OK' : 'HOST_BLOCKED')
+fs.writeSync(1, (host.status === 0 ? 'HOST_OK' : 'HOST_BLOCKED') + '\n')
 const net = require('net')
-const socket = net.connect(443, '1.1.1.1')
-const done = (open) => { console.log(open ? 'NET_OK' : 'NET_BLOCKED'); process.exit(0) }
-socket.setTimeout(800)
-socket.on('connect', () => done(true))
-socket.on('error', () => done(false))
-socket.on('timeout', () => { socket.destroy(); done(false) })
+let finished = false
+const done = (open) => {
+  if (finished) return
+  finished = true
+  try { fs.writeSync(1, (open ? 'NET_OK' : 'NET_BLOCKED') + '\n') } catch {}
+  process.exit(0)
+}
+try {
+  const socket = net.connect(443, '1.1.1.1')
+  socket.setTimeout(800)
+  socket.on('connect', () => { socket.destroy(); done(true) })
+  socket.on('error', () => done(false))
+  socket.on('timeout', () => { socket.destroy(); done(false) })
+} catch {
+  done(false)
+}
 `
   return [process.execPath, '-e', source]
 }

@@ -243,6 +243,11 @@ class UpdatePanel(QWidget):
         if not path:
             QMessageBox.information(self, 'AIME', 'There is no previous bundle to roll back to.')
             return
+        from updatecheck import verify_previous_bundle
+        ok, detail = verify_previous_bundle(path)
+        if not ok:
+            QMessageBox.warning(self, 'AIME', detail)
+            return
         if os.name == 'nt':
             return self._install_windows({}, path)
         argv = ['flatpak', 'install', '--user', '--noninteractive', path]

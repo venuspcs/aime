@@ -23,6 +23,8 @@ export function dshPatchYaml(project, endpoint, modelId, opts = {}) {
         apiKeyEnv: AIME_LLM_KEY
         api: openai-completions
         baseURL: ${endpoint.baseURL}
+        timeoutMs: ${opts.timeoutMs || 1800000}
+        streamIdleTimeoutMs: ${opts.streamIdleTimeoutMs || 1800000}
         models:
           - id: ${JSON.stringify(modelId)}
             contextWindow: ${endpoint.contextWindow || 32768}
@@ -178,12 +180,16 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
     for (const k of Object.keys(env)) if (k !== 'AIME_LLM_KEY' && k !== 'AIME_JOB_TOKEN' && /(_KEY|_TOKEN|_SECRET|_PASSWORD|PASSWD)$/i.test(k)) delete env[k]
     if (process.env.AIME_FLATPAK === '1') env.PATH = `/app/node/bin:${env.PATH || ''}`
     if ((opts.permissionMode || cfg.dsh?.permissionMode) === 'read-only') env.AIME_READ_ONLY = '1'
+    const netPreload = new URL('./dsh-net-preload.mjs', import.meta.url).href
+    const prevNodeOpts = String(env.NODE_OPTIONS || '').trim()
+    env.NODE_OPTIONS = prevNodeOpts ? `${prevNodeOpts} --import=${netPreload}` : `--import=${netPreload}`
     const watch = (p, proxy) => {
       if (proxy) p.on('close', () => { try { proxy.close() } catch { /* already closed */ } })
       let buf = '', final = '', lastText = '', reasonKind, sid = sessionId, toolCalls = 0
       // 2.0.2 watchdogs: stop a run that makes no progress, that repeats the same error, or whose model endpoint keeps failing.
       let stopped = '', lastProgress = Date.now(), sawModel = false, lastFail = '', failCount = 0
-      const t0 = Date.now(), noProg = (cfg.dsh?.noProgressSec ?? 300) * 1000, firstMs = (cfg.dsh?.firstReplySec ?? 60) * 1000
+      const t0 = Date.now(), noProg = (cfg.dsh?.noProgressSec ?? 900) * 1000, firstMs = (cfg.dsh?.firstReplySec ?? 180) * 1000
+      let stderrText = ''
       const stopRun = why => {
         if (stopped) return
         stopped = why
@@ -206,8 +212,8 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
           let ev; try { ev = JSON.parse(line) } catch { ev = { type: 'text', text: line } }
           if (ev.sessionId) sid = ev.sessionId
           if (ev.type === 'tool_call') toolCalls++
-          if (ev.type === 'text' || ev.type === 'tool_call' || ev.type === 'final') sawModel = true
-          if (ev.type === 'tool_call' && /^(write|edit|multiedit|apply_patch|patch|str_replace_editor|bash|shell|pwsh)$/.test(ev.tool || '')) lastProgress = Date.now()
+          if (ev.type === 'text' || ev.type === 'tool_call' || ev.type === 'final' || ev.type === 'thinking') { sawModel = true; lastProgress = Date.now() }
+          if (ev.type === 'tool_result') lastProgress = Date.now()
           if (ev.type === 'tool_result') {
             const res = String(ev.result ?? ev.error ?? '')
             if (ev.status === 'error' || /permission denied|not permitted|read-only file system|EACCES|EROFS|outside the (?:project|workspace)/i.test(res)) {
@@ -222,9 +228,14 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
           onEvent(ev)
         }
       })
-      p.stderr.on('data', d => onEvent({ type: 'stderr', text: String(d) }))
+      p.stderr.on('data', d => { const t = String(d); stderrText = (stderrText + t).slice(-4000); onEvent({ type: 'stderr', text: t }) })
       p.on('error', e => { onEvent({ type: 'error', text: e.message }); resolve({ code: -1, final: `dsh failed to start: ${e.message}` }) })
-      p.on('close', code => resolve({ code: stopped ? 1 : (code === 0 && reasonKind && reasonKind !== 'completed' ? 1 : code), final: stopped || ((final || '').trim() ? final : lastText), reason: stopped ? 'stopped' : reasonKind, stopped: stopped || undefined, sessionId: sid, toolCalls }))
+      p.on('close', code => {
+        const closedHandleFlush = /flush on a closed handle/i.test(stderrText)
+        const recovered = closedHandleFlush && !stopped && (toolCalls > 0 || Boolean((final || lastText || '').trim()))
+        const outCode = stopped ? 1 : (recovered ? 0 : (code === 0 && reasonKind && reasonKind !== 'completed' ? 1 : code))
+        resolve({ code: outCode, final: stopped || ((final || '').trim() ? final : lastText), reason: stopped ? 'stopped' : (recovered ? 'completed' : reasonKind), stopped: stopped || undefined, sessionId: sid, toolCalls })
+      })
     }
     if (opts.unsandboxed === true && process.env.AIME_TEST === '1') {
       const p = spawn(cmd, argv, { cwd: project.dir, env }); opts.onChild?.(p)
@@ -270,9 +281,12 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
         }
         const wrap = (c, a) => flatpak
           ? portalSandboxArgv(c, a, { projectDir: project.dir, socketPath: proxy ? sock : '', homeDir: env.HOME })
-          : sandboxArgv(c, a, { runtimeDir: process.env.XDG_RUNTIME_DIR, hide: hiddenDirs(), projectDir: project.dir, binds: privateSock && proxy ? [sockDir] : [], bwrap })
+          : sandboxArgv(c, a, { runtimeDir: process.env.XDG_RUNTIME_DIR, hide: hiddenDirs(), projectDir: project.dir, binds: [env.HOME, ...(privateSock && proxy ? [sockDir] : [])], bwrap })
         const [probeCmd, ...probeArgv] = probeArgs()
-        const text = await capture(wrap(probeCmd, probeArgv), env, project.dir)
+        let text = await capture(wrap(probeCmd, probeArgv), env, project.dir)
+        if (!probeClosed(text) && !text.includes('HOST_OK') && !text.includes('NET_OK')) {
+          text = await capture(wrap(probeCmd, probeArgv), env, project.dir)
+        }
         if (!probeClosed(text)) {
           onEvent({ type: 'error', text: SANDBOX_LEAK })
           if (proxy) { try { proxy.close() } catch { /* already closed */ } }

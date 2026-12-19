@@ -204,6 +204,7 @@ def select_update(current, remotes, remote_version, releases):
         sums, _sums_name = asset_named(github, 'SHA256SUMS')
         if not sums:
             sums, _sums_name = asset_named(github, '.sha256')
+        sig, _sig_name = asset_named(github, 'SHA256SUMS.sig')
         return {
             'source': 'github',
             'latest': latest,
@@ -213,6 +214,7 @@ def select_update(current, remotes, remote_version, releases):
             'bundle_url': bundle,
             'bundle_name': bundle_name,
             'sums_url': sums,
+            'sig_url': sig,
             'offline': False,
         }
     return {
@@ -255,20 +257,82 @@ def verify_sha256(path, expected):
     return sha256_file(path) == want
 
 
+def release_public_key():
+    """Load the shipped Ed25519 release-signing public key from assets/aime-release.pub."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(here, '..', 'assets', 'aime-release.pub'),
+        '/app/lib/aime/assets/aime-release.pub',
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            with open(path, 'rb') as fh:
+                return fh.read()
+    return b""
+
+
+def verify_sums_signature(sums_bytes, sig_bytes, public_key=None):
+    """Verify SHA256SUMS.sig (Ed25519) over SHA256SUMS bytes."""
+    from ed25519verify import verify_ed25519
+    pub = public_key if public_key is not None else release_public_key()
+    if not pub or not sums_bytes or not sig_bytes:
+        return False
+    return verify_ed25519(sums_bytes, sig_bytes, pub)
+
+
+def bundle_matches_tag(bundle_name, latest_version):
+    """Verify that a versioned bundle filename matches the release tag version."""
+    want = version_text(latest_version)
+    if not want:
+        return True
+    name = os.path.basename(str(bundle_name or ''))
+    found = parse_version(name)
+    if not found:
+        return True
+    return found == parse_version(want)
+
+
+def _write_sha256_sidecar(bundle_path, digest=None):
+    digest = (digest or sha256_file(bundle_path)).strip().lower()
+    sidecar = bundle_path + '.sha256'
+    with open(sidecar, 'w', encoding='ascii') as fh:
+        fh.write(f'{digest}  {os.path.basename(bundle_path)}\n')
+    return sidecar
+
+
+def verify_previous_bundle(bundle_path):
+    """Verify a staged rollback bundle against its stored .sha256 sidecar."""
+    if not bundle_path or not os.path.isfile(bundle_path):
+        return False, 'Previous bundle file is missing.'
+    sidecar = bundle_path + '.sha256'
+    if not os.path.isfile(sidecar):
+        return False, 'Missing sha256 checksum for the previous bundle. Refusing unverified rollback.'
+    with open(sidecar, 'r', encoding='ascii', errors='replace') as fh:
+        expected = parse_sha256sums(fh.read(), bundle_path)
+    if not expected:
+        return False, 'Invalid sha256 checksum file for the previous bundle.'
+    if not verify_sha256(bundle_path, expected):
+        return False, 'The previous bundle did not match its recorded sha256. Refusing rollback.'
+    return True, expected
+
+
 def updates_dir(data_dir):
     path = os.path.join(data_dir, 'updates')
     os.makedirs(path, mode=0o700, exist_ok=True)
     return path
 
 
-def stage_bundle(directory, new_path):
-    """Keep the bundle that was current, then store the new file as current."""
+def stage_bundle(directory, new_path, digest=None):
+    """Keep the bundle that was current (and its sha256), then store the new file as current."""
     os.makedirs(directory, mode=0o700, exist_ok=True)
     current = os.path.join(directory, 'current.flatpak')
     previous = os.path.join(directory, 'previous.flatpak')
     if os.path.isfile(current):
+        prev_digest = sha256_file(current)
         os.replace(current, previous)
+        _write_sha256_sidecar(previous, prev_digest)
     shutil.copy2(new_path, current)
+    _write_sha256_sidecar(current, digest)
     return current, previous if os.path.isfile(previous) else ''
 
 
@@ -345,24 +409,36 @@ def download_to(url, dest, timeout=120):
 
 
 def prepare_github_install(info, data_dir):
-    """Download the bundle, check sha256, and keep the previous bundle. Does not install it."""
+    """Download the bundle, verify Ed25519 signature (when present) and sha256, and stage for rollback."""
     if not info.get('bundle_url') or not info.get('sums_url'):
         raise ValueError('This release has no bundle or checksum.')
+    bundle_name = os.path.basename(info.get('bundle_name') or 'AIME-download.flatpak')
+    if info.get('latest') and not bundle_matches_tag(bundle_name, info.get('latest')):
+        raise ValueError('The bundle version does not match the release tag. Nothing was installed.')
     directory = updates_dir(data_dir)
-    dest = os.path.join(directory, os.path.basename(info.get('bundle_name') or 'AIME-download.flatpak'))
+    dest = os.path.join(directory, bundle_name)
+    sums_bytes = fetch_bytes(info['sums_url'])
+    verified = 'sha256 only'
+    if info.get('sig_url'):
+        sig_bytes = fetch_bytes(info['sig_url'])
+        if not verify_sums_signature(sums_bytes, sig_bytes):
+            raise ValueError('The release signature (SHA256SUMS.sig) is invalid. Nothing was installed.')
+        verified = 'ed25519+sha256'
+    elif info.get('require_signature'):
+        raise ValueError('This release has no signature (SHA256SUMS.sig). Nothing was installed.')
     download_to(info['bundle_url'], dest)
-    digest = parse_sha256sums(fetch_bytes(info['sums_url']).decode('utf-8', 'replace'), dest)
+    digest = parse_sha256sums(sums_bytes.decode('utf-8', 'replace'), dest)
     if not verify_sha256(dest, digest):
         try:
             os.remove(dest)
         except OSError:
             pass
         raise ValueError('The download did not match its sha256. Nothing was installed.')
-    current, previous = stage_bundle(directory, dest)
+    current, previous = stage_bundle(directory, dest, digest=digest)
     argv = flatpak_bundle_argv(current)
     if not command_is_user_level(argv):
         raise ValueError('Refusing an install that is not a user-level Flatpak command.')
-    return {'argv': argv, 'verified': 'sha256', 'bundle': current, 'previous': previous}
+    return {'argv': argv, 'verified': verified, 'bundle': current, 'previous': previous}
 
 
 def msiexec_argv(msi):
@@ -372,25 +448,40 @@ def msiexec_argv(msi):
 
 
 def prepare_windows_install(info, data_dir):
-    """Download the .msi, check it against SHA256SUMS, keep the previous .msi for roll back. Does not run it."""
+    """Download the .msi, verify Ed25519 signature (when present) and SHA256SUMS, keep previous .msi for rollback."""
     if not info.get('bundle_url') or not info.get('sums_url'):
         raise ValueError('This release has no Windows installer or checksum.')
     if not str(info.get('bundle_name') or '').endswith(WIN_SUFFIX) or not str(info['bundle_url']).startswith('https://'):
         raise ValueError('Refusing a download that is not the AIME Windows installer over HTTPS.')
+    if info.get('latest') and not bundle_matches_tag(info.get('bundle_name'), info.get('latest')):
+        raise ValueError('The installer version does not match the release tag. Nothing was installed.')
     directory = updates_dir(data_dir)
     dest = os.path.join(directory, os.path.basename(info['bundle_name']))
+    sums_bytes = fetch_bytes(info['sums_url'])
+    verified = 'sha256 only'
+    if info.get('sig_url'):
+        sig_bytes = fetch_bytes(info['sig_url'])
+        if not verify_sums_signature(sums_bytes, sig_bytes):
+            raise ValueError('The release signature (SHA256SUMS.sig) is invalid. Nothing was installed.')
+        verified = 'ed25519+sha256'
+    elif info.get('require_signature'):
+        raise ValueError('This release has no signature (SHA256SUMS.sig). Nothing was installed.')
     download_to(info['bundle_url'], dest)
-    digest = parse_sha256sums(fetch_bytes(info['sums_url']).decode('utf-8', 'replace'), dest)
+    digest = parse_sha256sums(sums_bytes.decode('utf-8', 'replace'), dest)
     if not verify_sha256(dest, digest):
         try: os.remove(dest)
         except OSError: pass
         raise ValueError('The download did not match its sha256. Nothing was installed.')
     current = os.path.join(directory, 'current.msi'); previous = os.path.join(directory, 'previous.msi')
-    if os.path.isfile(current): os.replace(current, previous)
+    if os.path.isfile(current):
+        prev_digest = sha256_file(current)
+        os.replace(current, previous)
+        _write_sha256_sidecar(previous, prev_digest)
     shutil.copy2(dest, current)
+    _write_sha256_sidecar(current, digest)
     try: os.remove(dest)
     except OSError: pass
-    return {'argv': msiexec_argv(current), 'verified': 'sha256', 'bundle': current, 'previous': previous if os.path.isfile(previous) else ''}
+    return {'argv': msiexec_argv(current), 'verified': verified, 'bundle': current, 'previous': previous if os.path.isfile(previous) else ''}
 
 
 def prepare_remote_install(info):

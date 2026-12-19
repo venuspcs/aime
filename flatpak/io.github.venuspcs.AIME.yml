@@ -1,4 +1,4 @@
-# AIME Flatpak 3.1.0. Lives at flatpak/ in github.com/venuspcs/aime.
+# AIME Flatpak 3.2.0. Lives at flatpak/ in github.com/venuspcs/aime.
 # Build + bundle (needs network during the build for npm and pip):
 #   flatpak-builder --user --force-clean --repo=repo build-dir io.github.venuspcs.AIME.yml
 #   flatpak build-bundle repo AIME.flatpak io.github.venuspcs.AIME --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -102,7 +102,7 @@ modules:
     build-options:
       build-args: [--share=network]
     build-commands:
-      - pip3 install --no-cache-dir --prefix=/app 'PyQt6==6.8.*' 'PyQt6-Qt6==6.8.*' 'PyQt6-WebEngine==6.8.*' 'PyQt6-WebEngine-Qt6==6.8.*'
+      - pip3 install --no-cache-dir --prefix=/app 'PyQt6==6.8.1' 'PyQt6-Qt6==6.8.2' 'PyQt6-WebEngine==6.8.0' 'PyQt6-WebEngine-Qt6==6.8.2'
   - name: bubblewrap
     buildsystem: meson
     config-opts:
@@ -146,7 +146,7 @@ modules:
       build-args: [--share=network]
     build-commands:
       - mkdir -p /app/lib/aime
-      - cp -r src gui desktop assets package.json README.md /app/lib/aime/
+      - cp -r src gui desktop assets package.json package-lock.json README.md /app/lib/aime/
       - |
         set -eu
         if [ -n "${AIME_BUILD:-}" ]; then
@@ -160,7 +160,7 @@ modules:
         printf '%s\n' "$id" | grep -Eq '^[0-9a-f]{7}$'
         printf '%s\n' "$id" > /app/lib/aime/BUILD
       - rm -rf /app/lib/aime/desktop/__pycache__ /app/lib/aime/desktop/jarvis/__pycache__ /app/lib/aime/assets/aime-icon-source.jpg /app/lib/aime/assets/make-icons.py
-      - cd /app/lib/aime && PATH=/app/node/bin:$PATH npm install --omit=dev --no-audit --no-fund --ignore-scripts
+      - cd /app/lib/aime && PATH=/app/node/bin:$PATH npm ci --omit=dev --no-audit --no-fund --ignore-scripts
       - test -x /app/lib/aime/node_modules/.bin/dsh
       - test -x /app/lib/aime/node_modules/.bin/rea
       - /app/lib/aime/node_modules/.bin/dsh --version

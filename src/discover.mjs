@@ -175,7 +175,14 @@ export function writeHfCache(entries, file = HF_CACHE) {
   fs.writeFileSync(file, JSON.stringify(entries))
 }
 
-const MODEL_NAME = /^[\w./:-]+$/
+export const MODEL_NAME = /^[\w./:-]+$/
+export function validModelName(model) {
+  if (typeof model !== 'string') return false
+  const name = model.trim()
+  if (!name || name !== model) return false
+  if (name.startsWith('/') || name.includes('..')) return false
+  return MODEL_NAME.test(name)
+}
 export function pullAllowed(model, confirm) {
   return confirm === true && MODEL_NAME.test(String(model || ''))
 }

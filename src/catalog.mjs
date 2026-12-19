@@ -33,13 +33,71 @@ const LIBRARY = [
   'https://ollama.com/search?q=coder&o=newest',
 ]
 
+// Exact base-model license table (no substring guessing). Unknown models show 'see the model card'.
+export const KNOWN_LICENSES = Object.freeze({
+  'codestral': 'Mistral Non-Production License',
+  'devstral': 'Apache-2.0',
+  'mistral': 'Apache-2.0',
+  'mistral-nemo': 'Apache-2.0',
+  'mistral-small': 'Apache-2.0',
+  'mixtral': 'Apache-2.0',
+  'phi3': 'MIT',
+  'phi3.5': 'MIT',
+  'phi4': 'MIT',
+  'phi4-mini': 'MIT',
+  'tinyllama': 'Apache-2.0',
+  'llama3': 'Llama community license',
+  'llama3.1': 'Llama community license',
+  'llama3.2': 'Llama community license',
+  'llama3.3': 'Llama community license',
+  'gemma2': 'Gemma license',
+  'gemma3': 'Gemma license',
+  'deepseek-r1': 'MIT',
+  'deepseek-v3': 'MIT',
+  'deepseek-coder-v2': 'MIT',
+  'qwen2.5': 'Apache-2.0',
+  'qwen2.5-coder': 'Apache-2.0',
+  'qwen3': 'Apache-2.0',
+  'qwen3-coder': 'Apache-2.0',
+  'gpt-oss': 'Apache-2.0',
+})
+
 export function licenseFor(name) {
-  const n = String(name || '').toLowerCase()
-  if (/llama/.test(n)) return 'Llama community license'
-  if (/gemma/.test(n)) return 'Gemma license'
-  if (/deepseek/.test(n)) return 'MIT'
-  if (/phi|qwen|mistral|devstral|gpt-oss|codestral/.test(n)) return 'Apache-2.0'
-  return 'see the model card'
+  const raw = String(name || '').trim().toLowerCase()
+  if (!raw) return 'see the model card'
+  const base = raw.replace(/^library\//, '').split(':')[0]
+  return KNOWN_LICENSES[base] || 'see the model card'
+}
+
+export function summarizeLicenseText(text) {
+  const t = String(text || '').trim()
+  if (!t) return ''
+  if (/apache license\b[\s\S]{0,80}?2\.0|spdx-license-identifier:\s*apache-2\.0/i.test(t)) return 'Apache-2.0'
+  if (/\bmit license\b|spdx-license-identifier:\s*mit\b/i.test(t)) return 'MIT'
+  if (/mistral[^\n]*non-production/i.test(t)) return 'Mistral Non-Production License'
+  if (/llama[^\n]*community license/i.test(t)) return 'Llama community license'
+  if (/gemma[^\n]*terms of use|gemma license/i.test(t)) return 'Gemma license'
+  if (/qwen[^\n]*license/i.test(t)) return 'Qwen license'
+  const first = t.split(/\r?\n/).map(l => l.trim()).find(Boolean) || ''
+  return first.slice(0, 80)
+}
+
+export async function ollamaModelLicense(ollamaBase, model, fetchImpl = fetch) {
+  if (!ollamaBase || !model) return licenseFor(model)
+  try {
+    const r = await fetchImpl(ollamaBase.replace(/\/$/, '') + '/api/show', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model }),
+      signal: AbortSignal.timeout(4000),
+    })
+    if (r.ok) {
+      const data = await r.json()
+      const label = summarizeLicenseText(data?.license)
+      if (label) return label
+    }
+  } catch { /* offline or not installed */ }
+  return licenseFor(model)
 }
 
 function rememberModels(models) {

@@ -4,6 +4,21 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.2.0 — 2026-12-19
+
+Security, reliability, and supply-chain hardening release addressing 10 community reports:
+
+- **Signed release bundles & verified rollback (#33):** Releases now ship `SHA256SUMS.sig` (Ed25519) verified against the bundled `assets/aime-release.pub` key using a zero-dependency pure-Python verifier across Linux, ARM64, and Windows. The updater checks bundle filenames against the release tag, labels unsigned releases accurately as `sha256 only`, and verifies the recorded SHA-256 sidecar before rolling back to a previous bundle.
+- **Reproducible dependency lockfile & clean audit (#34):** Committed `package-lock.json`, switched Flatpak builds to `npm ci --omit=dev --ignore-scripts`, pinned PyQt6 wheels to exact versions, upgraded `rea-agents` to `7.2.0` with dependency overrides (0 critical, 0 high advisories on `npm audit --audit-level=high`), and added a SHA-pinned CI workflow.
+- **Digest-pinned Local AI & voice downloads (#36):** Pinned Whisper and Piper voice downloads to exact Hugging Face commit hashes and SHA-256 digests, pinned voice pip packages to exact versions, pinned Cline extension installs to `saoudrizwan.claude-dev@4.1.30`, added Ollama manifest SHA-256 verification, and added `Pinned` / `Not pinned` indicators to Local AI catalog rows.
+- **Chat & Bots link confirmation (#66):** Disabled one-click external links in Chat and Bots output views, restricted links to `http://` and `https://` only, and added a full-URL confirmation prompt before opening any link.
+- **Strict `/api/ctx-variant` validation (#65):** Validated `model` names with `MODEL_NAME` (HTTP 400 on invalid input) and verified the base model is already installed in Ollama before creating a context variant (HTTP 404 otherwise).
+- **Exact model catalog license labels (#68):** Replaced substring regex guessing with an exact base-model license table and Ollama `/api/show` license metadata lookup.
+- **Quoted Local AI storage drop-ins (#67):** Quoted and escaped spaces and `%` specifiers in systemd `ollama.service.d/aime-storage.conf` and `environment.d/aime-local-ai.conf`, and rejected paths containing line breaks or null bytes.
+- **Singleton `aime open` daemon check (#64):** Treated any HTTP response (including 401) as a running daemon so `aime open` no longer spawns duplicate background servers.
+- **Proper HTTP error on failed git clone (#63):** Wrapped `git clone` in `startJob` to return HTTP 502 with git stderr and prevented raw child-process exit codes (like git's 128) from becoming HTTP status codes.
+- **Session-layer reliability for local models (#62):** Made sandbox probe output synchronous (`fs.writeSync`) with retry on empty output to eliminate false-positive sandbox refusals, bound isolated `dsh-home` into `bwrap`, raised `dsh` `streamIdleTimeoutMs`/`timeoutMs` to 30 minutes, added a Node undici preload (`src/dsh-net-preload.mjs`) lifting hidden 300 s headers/body timeouts, updated watchdog progress tracking for read/analysis tools, and handled `flush on a closed handle` races gracefully.
+
 ## 3.1.0 (2026-12-17)
 
 #### Windows x64: native desktop app (added December 17, 2026)
@@ -198,15 +213,3 @@ Committed between 1.0.2 and the test builds. 1.0.3 restored chat by sending the 
 - Fixes the talk key on Debian and Cyberdeck OS. The Flatpak asks the host shell where `qdbus6` is, then runs that program.
 
 ## 1.0.1 (2026-12-01)
-
-- Fixes the talk key on KDE Plasma. Inside the Flatpak, AIME uses the computer's own `qdbus6`.
-
-## 1.0.0 (2026-12-01)
-
-The first full release. It runs on your own computer. Gap: the published notes do not list what changed since the beta.
-
-## 0.1.0 Beta 1 (2026-11-29, pre-release, for testing only)
-
-- First public test build. An offline AI coding agent with free local models through Ollama.
-- Optional voice assistant (JARVIS Mode): say "Amy" or press the talk key, and she answers out loud.
-- x86_64 only, tested on KDE Plasma 6 (Wayland).

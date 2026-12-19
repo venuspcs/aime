@@ -312,18 +312,34 @@ export async function unloadOthers(ollamaBase, keep, { timeoutMs = 0, sleep } = 
   return out
 }
 // Large-context copy of an Ollama model (dsh needs >4K context). Same weights, no extra disk.
-export async function ensureCtxVariant(ollamaBase, model, ctx = 16384) {
+export async function ensureCtxVariant(ollamaBase, model, ctx = 16384, opts = {}) {
+  if (typeof model !== 'string' || !model || model.startsWith('/') || model.includes('..') || !/^[\w./:-]+$/.test(model)) {
+    if (opts.strict) throw Object.assign(new Error('invalid model name'), { httpStatus: 400 })
+    return model
+  }
   try {
-    const [name, tag = 'latest'] = String(model || '').split(':'); const variant = `${name.replace(/\//g, '-')}-aime:${tag}`
+    const [name, tag = 'latest'] = model.split(':'); const variant = `${name.replace(/\//g, '-')}-aime:${tag}`
     const tags = await fetch(ollamaBase + '/api/tags', { signal: AbortSignal.timeout(5000) })
-    if (!tags.ok) return model
-    const have = ((await tags.json()).models || []).some(m => m.name === variant)
+    if (!tags.ok) {
+      if (opts.strict) throw Object.assign(new Error('could not list installed Ollama models'), { httpStatus: 502 })
+      return model
+    }
+    const list = ((await tags.json()).models || [])
+    const baseInstalled = list.some(m => modelKey(m.name) === modelKey(model))
+    if (!baseInstalled) {
+      if (opts.strict) throw Object.assign(new Error('base model is not installed locally'), { httpStatus: 404 })
+      return model
+    }
+    const have = list.some(m => m.name === variant)
     if (!have) {
       const made = await fetch(ollamaBase + '/api/create', { method: 'POST', body: JSON.stringify({ model: variant, from: model, parameters: { num_ctx: ctx }, stream: false }), signal: AbortSignal.timeout(20000) })
       if (!made.ok) return model
     }
     return variant
-  } catch { return model }
+  } catch (e) {
+    if (opts.strict && e?.httpStatus) throw e
+    return model
+  }
 }
 
 // ---------- discovery ----------

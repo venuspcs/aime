@@ -610,6 +610,30 @@ def _ollama_pull(model, log=None):
     _log(log, 'Ollama pull finished.')
     return data
 
+
+def verify_ollama_manifest_digest(model, expected_digest, log=None):
+    """Compare the local Ollama manifest file SHA-256 against an expected sha256:<hex> digest."""
+    want = str(expected_digest or '').strip().lower()
+    if not want:
+        return True
+    if want.startswith('sha256:'):
+        want = want.split(':', 1)[1]
+    from .storage import ollama_models_path
+    name, tag = (model.split(':', 1) if ':' in model else (model, 'latest'))
+    manifest_path = os.path.join(ollama_models_path(), 'manifests', 'registry.ollama.ai', 'library', name, tag)
+    if not os.path.isfile(manifest_path):
+        _log(log, f'Manifest file not found at {manifest_path}; skipping digest check.')
+        return False
+    h = hashlib.sha256()
+    with open(manifest_path, 'rb') as fh:
+        for chunk in iter(lambda: fh.read(65536), b''):
+            h.update(chunk)
+    got = h.hexdigest().lower()
+    if got != want:
+        raise RuntimeError(f'Ollama manifest digest mismatch for {model}: expected sha256:{want}, got sha256:{got}')
+    _log(log, f'Verified Ollama manifest digest for {model} (sha256:{got[:12]}...).')
+    return True
+
 def _install_appimage(tool, log=None):
     art = tool['artifact']
     dest = os.path.join(tools_dir(), os.path.basename(art['url']))
@@ -924,6 +948,8 @@ def _write_editor_settings(path, model, log=None):
     return path
 
 CLINE_EXTENSION = 'saoudrizwan.claude-dev'
+CLINE_EXTENSION_VERSION = '4.1.30'
+CLINE_EXTENSION_PINNED = f'{CLINE_EXTENSION}@{CLINE_EXTENSION_VERSION}'
 _EXT_LINE = re.compile(r'^[A-Za-z0-9_-]+\.[A-Za-z0-9._-]+$')
 
 
@@ -935,7 +961,8 @@ def extension_names(text):
 def editor_install_succeeded(exit_code, listed, extension):
     """A listed extension is success even when stderr has a deprecation warning.
     If the list cannot be read, only a zero exit code counts."""
-    if listed is not None and extension.lower() in {n.lower() for n in listed}:
+    ext_id = str(extension or '').split('@', 1)[0].lower()
+    if listed is not None and ext_id in {n.split('@', 1)[0].lower() for n in listed}:
         return True
     return listed is None and exit_code == 0
 
@@ -946,7 +973,7 @@ def _install_cline(tool, log=None, model=None, editor=None):
         raise RuntimeError('VS Code or VSCodium is not installed on this computer. Install one, then retry Cline.')
     model = _safe_model(model)
     ext = CLINE_EXTENSION
-    cmd = host_argv([*editor['argv'], '--install-extension', ext, '--force'])
+    cmd = host_argv([*editor['argv'], '--install-extension', CLINE_EXTENSION_PINNED, '--force'])
     _log(log, '+ ' + ' '.join(cmd))
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, env=_child_env())
     if proc.stdout:
