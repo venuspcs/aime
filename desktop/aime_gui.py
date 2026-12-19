@@ -2001,3 +2001,257 @@ class Main(QMainWindow):
         if self.jv and self.jv.shell: self.jv.shell.set_badge('chat', ' 🔐' if n else '')
         else: self.tabs.setTabText(0, 'Chat 🔐' if n else 'Chat')
         if not self.reattached:                # reopening during a job: show it instead of an empty chat
+            self.reattached = True; act = next((j for j in self.jobs if j['status'] in ('running', 'pending')), None)
+            if act and not self.streams: self.send(f"status {act['id'][:8]}", show_user=False)
+
+    def sync_project_model(self):
+        if self._want_home_auto():
+            self._apply_home_auto()
+            return
+        p = next((p for p in self.projects if p['name'] == self.project()), None)
+        if p and not self.c_model.view().isVisible():
+            m = p.get('model') or {}; t = AUTO if m.get('provider') == 'auto' else f"{m.get('provider')}/{m.get('model')}"
+            if self.c_model.findText(t) >= 0 and not self._want_home_auto():
+                self.c_model.blockSignals(True)
+                self.c_model.setCurrentText(t)
+                self.c_model.blockSignals(False)
+
+    def update_planbar(self):
+        pend = next((j for j in self.jobs if j['status'] == 'pending'), None); run = next((j for j in self.jobs if j['status'] == 'running'), None)
+        j = pend or run; aw = bool(pend and pend.get('awaiting'))
+        self.b_go.setEnabled(bool(pend)); self.b_dl.setEnabled(aw); self.p_which.setEnabled(aw); self.b_ex.setEnabled(bool(pend)); self.p_excl.setEnabled(bool(pend)); self.b_stop.setEnabled(bool(j)); self.b_status.setEnabled(bool(j))
+        if aw:
+            sug = (pend['awaiting'] or {}).get('suggestions', [])
+            if [self.p_which.itemText(i) for i in range(self.p_which.count())] != sug: self.p_which.clear(); self.p_which.addItems(sug)
+            self.p_label.setText(f"⏸ Job {pend['id'][:8]} is waiting for you: Go (installed models), Download a suggestion, Exclude a model, or STOP")
+        else:
+            if self.p_which.count(): self.p_which.clear()
+            if pend: self.p_label.setText(f"⏳ Job {pend['id'][:8]} starts after the pause - STOP cancels, Exclude re-plans")
+            elif run: self.p_label.setText(f"▶ Job {run['id'][:8]} running on {run.get('node')} ({(run.get('model') or {}).get('model', '')})")
+            else: self.p_label.setText('No active job')
+        self.p_which.setVisible(bool(aw and self.p_which.count()))
+        mcfg = {}
+        try: mcfg = read_cfg().get('memoryFree') or {}
+        except Exception: mcfg = {}
+        self.b_mem.setVisible(bool(mcfg.get('enabled') and pend and pend.get('memory') and (mcfg.get('mode') or 'ask') != 'auto'))
+
+    def _memory_cfg(self):
+        try: return read_cfg().get('memoryFree') or {}
+        except Exception: return {}
+
+    def _offer_memory(self, jobs):
+        cfg = self._memory_cfg()
+        if not cfg.get('enabled') or (cfg.get('mode') or 'ask') != 'auto':
+            return
+        for job in jobs or []:
+            if not job.get('memory') or job.get('id') in self._mem_offered:
+                continue
+            self._mem_offered.add(job.get('id'))
+            self._free_for_job(job, 'auto')
+
+    def free_memory_clicked(self):
+        cfg = self._memory_cfg()
+        if not cfg.get('enabled'):
+            return
+        job = next((j for j in self.jobs if j.get('memory')), None)
+        if job:
+            self._free_for_job(job, cfg.get('mode') or 'ask')
+
+    def _free_for_job(self, job, mode):
+        import freemem
+        try: http('POST', '/api/unload', {'keep': ''})
+        except Exception: pass
+        apps = freemem.list_apps()
+        mem = job.get('memory') or {}
+        need = int(float(mem.get('needGB') or 0) * 1024 ** 3)
+        have = max(int(float(mem.get('haveGB') or 0) * 1024 ** 3), freemem.mem_available_bytes())
+        picked = freemem.plan(apps, need, have)['apps']
+        shown = apps[:8]
+        if mode == 'auto':
+            self._close_and_tell(picked)
+            return
+        d = QDialog(self); d.setWindowTitle('Free up memory'); v = QVBoxLayout(d)
+        note = QLabel('These are your apps using the most memory. AIME already unloaded its other models. Checked apps will be asked to quit. Nothing is force-closed.')
+        note.setWordWrap(True); v.addWidget(note)
+        want = {a['name'] for a in picked}
+        boxes = []
+        for app in shown:
+            gb = app['rss'] / (1024 ** 3)
+            box = QCheckBox(f"{app['name']}  (frees {gb:.1f} GB)")
+            box.setChecked(app['name'] in want); boxes.append((box, app)); v.addWidget(box)
+        if not shown:
+            v.addWidget(QLabel('No other apps of yours are using enough memory to close.'))
+        buttons = QHBoxLayout(); go = QPushButton('Close checked'); cancel = QPushButton('Leave them open')
+        buttons.addWidget(go); buttons.addWidget(cancel); v.addLayout(buttons)
+        chosen = []
+        def accept():
+            chosen.extend(app for box, app in boxes if box.isChecked()); d.accept()
+        go.clicked.connect(accept); cancel.clicked.connect(d.reject)
+        if d.exec():
+            self._close_and_tell(chosen)
+
+    def _close_and_tell(self, apps):
+        import freemem
+        if not apps:
+            self.statusBar().showMessage('No apps were closed. If the model still does not fit, pick a smaller one.', 8000)
+            return
+        def finish(closed, err):
+            if err:
+                self.statusBar().showMessage('Could not ask those apps to quit.', 8000); return
+            names = ', '.join(c['name'] for c in (closed or [])) or 'nothing'
+            self.statusBar().showMessage('Asked to quit: ' + names, 8000)
+            if self.tray: self.tray.showMessage('AIME', 'Asked to quit: ' + names)
+        bg(lambda: freemem.close_apps(apps), finish)
+
+    def start_hardware_check(self):
+        if QMessageBox.question(self, 'AIME', 'Run the hardware check? It takes several minutes, loads the smallest installed model, and stops if the CPU or GPU gets too hot. Nothing needs a password.') != QMessageBox.StandardButton.Yes:
+            return
+        def done(res, err):
+            # 2.0: say so in a window. The status bar is hidden in JARVIS Mode, so a Yes used to show nothing.
+            if err:
+                QMessageBox.warning(self, 'AIME', 'The hardware check did not start:\n' + str(err)[:300]); return
+            msg = (res or {}).get('message') or (res or {}).get('status') or 'started'
+            self.statusBar().showMessage('Hardware check ' + str(msg)[:120], 8000)
+            QMessageBox.information(self, 'AIME', 'Hardware check ' + str(msg)[:200] + '.\nIt runs in the background and stops if the CPU or GPU gets too hot. Temperatures are written to the AIME data folder.')
+        bg(lambda: http('POST', '/api/hardware/check', {}), done)
+
+    def maybe_offer_setup(self):
+        """Mention setup. Do not open a window: that window can lead to a password prompt."""
+        if os.environ.get('QT_QPA_PLATFORM') == 'offscreen' or os.environ.get('AIME_GUI_SCRIPT') or os.environ.get('AIME_SKIP_SETUP') == '1':
+            return
+        marker = os.path.join(os.path.dirname(CONFIG), 'setup-offered')
+        if os.path.exists(marker):
+            return
+        try:
+            os.makedirs(os.path.dirname(marker), exist_ok=True)
+            open(marker, 'a').close()
+        except OSError:
+            pass
+        self.statusBar().showMessage('Setup is in Settings. AIME will not ask for a password until you open it.')
+
+    def offer_setup(self):
+        import setupflow
+        folder = os.path.dirname(CONFIG)
+        try:
+            os.makedirs(folder, exist_ok=True)
+            open(os.path.join(folder, 'setup-offered'), 'a').close()
+        except OSError:
+            pass
+        setupflow.offer(self, self._run_setup_verb)
+
+    def _run_setup_verb(self, verb):
+        from hosthelper import ensure_host_helper, install_purpose
+        if verb == 'helper' or not helper_present():
+            try:
+                def run(argv):
+                    purpose = install_purpose(argv[2]) if len(argv) >= 3 and argv[0] == '/bin/sh' else purpose_for_helper('helper')
+                    return run_privileged(argv, user_action=True, purpose=purpose)
+                if not ensure_host_helper(run, present=helper_present, in_flatpak=in_flatpak()):
+                    return 1, 'The host helper was not installed.'
+            except Exception as exc:
+                return 1, str(exc)
+            if verb == 'helper':
+                return 0, 'Host helper is installed.'
+        purpose = purpose_for_helper(verb, action=HELPER + ' ' + verb)
+        code, out = run_privileged([HELPER, verb], allow_remembered=True, user_action=True, purpose=purpose)
+        try:
+            import privsession
+            privsession.wipe_if_job_done()
+        except Exception:
+            pass
+        return code, out
+
+    def open_zram(self):
+        self.offer_setup()
+
+    def review_root(self):
+        if self.root_open or not self.root_waiting: return
+        self.root_prompt(next(iter(self.root_waiting.values())))
+
+    def root_prompt(self, req):
+        self.root_open = True
+        d = RootDialog(self, req); ok = d.exec() == QDialog.DialogCode.Accepted
+        def report(status, code=None, out=''):
+            if req.get('id'): bg(lambda: http('POST', f"/api/root-requests/{req['id']}/result", {'status': status, 'exit': code, 'output': out}))
+        if not ok or not d.argv:
+            report('denied')
+            self.root_open = False
+            return
+        self.statusBar().showMessage('waiting for the password prompt…')
+        def done(res, err):
+            self.root_open = False
+            if err: report('failed', None, str(err)); QMessageBox.warning(self, 'AIME', f'Could not run it: {err}'); return
+            code, out = res; report('approved-ran' if code == 0 else 'failed', code, out)
+            self.turns.append(self._turn('assistant', f"🔐 Approved root command `{req.get('command', '')}` finished with exit code {code}.\n\n```\n{out or '(no output)'}\n```")); self.render(); self.save()
+            self.statusBar().showMessage(f'root command finished (exit {code})', 8000)
+        bg(lambda: run_privileged(d.argv, user_action=True, purpose=d.purpose, confirmed=True), done)
+
+
+def on_local(s, w):
+    '''2.8.4: a second launch says "show" or "ask" (the Ask AIME launcher). Either way the one window comes up.'''
+    if s is None: w.user_show(); return
+    def got():
+        data = bytes(s.readAll()).decode('ascii', 'ignore')
+        if 'ask' in data: w.ask_focus()
+        else: w.user_show()
+    s.readyRead.connect(got)
+    if s.bytesAvailable(): got()
+
+
+def main():
+    global DISP
+    if not IS_WIN and os.geteuid() == 0: print('AIME refuses to run as root.', file=sys.stderr); sys.exit(1)
+    if IS_WIN:
+        import ctypes
+        try: elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception: elevated = False
+        if elevated:   # 3.1.0 Windows: the same rule as root on Linux
+            ctypes.windll.user32.MessageBoxW(None, 'AIME refuses to run as administrator. Open it normally from the Desktop shortcut.', 'AIME', 0x10); sys.exit(1)
+        try: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('VeteranPrepper.AIME')   # taskbar groups AIME with its own icon
+        except Exception: pass
+    import scale
+    scale.apply_desktop_scale()   # before QApplication, so a restart follows the current KDE scale
+    os.environ.setdefault('RESOURCE_NAME', APP_ID)   # 2.0: X11 WM_CLASS = app id, so KDE shows the AIME icon
+    sys.excepthook = lambda t, v, tb: __import__('traceback').print_exception(t, v, tb)   # 2.8.2: a bug in one dialog never closes AIME
+    app = QApplication(sys.argv); app.setApplicationName('AIME'); app.setDesktopFileName(APP_ID); DISP = Dispatcher()
+    name = f'aime-gui-{__import__("winplat").user_tag()}' if IS_WIN else f'aime-gui-{os.getuid()}'
+    if not os.environ.get('AIME_GUI_NOSINGLE'):          # one window only: launching again just shows the existing one (a user action)
+        sock = QLocalSocket(); sock.connectToServer(name)
+        if sock.waitForConnected(500): sock.write(b'ask' if '--ask' in sys.argv else b'show'); sock.waitForBytesWritten(500); sys.exit(0)
+        QLocalServer.removeServer(name)
+    f = app.font(); f.setFamilies([f.family(), 'Noto Color Emoji', 'Symbola']); app.setFont(f)      # emoji in progress lines / plan
+    fallback = next((p for p in (os.path.join(HERE, '..', 'assets', 'icons', 'hicolor', '256x256', 'apps', APP_ID + '.png'), os.path.expanduser(f'~/.local/share/icons/hicolor/256x256/apps/{APP_ID}.png')) if os.path.exists(p)), '')
+    icon = QIcon(fallback) if fallback else QIcon.fromTheme(APP_ID)   # 2.0: bundled icon first
+    if icon.isNull(): icon = QIcon.fromTheme(APP_ID)
+    app.setWindowIcon(icon)
+    if not ensure_service():
+        if in_flatpak() or IS_WIN:
+            QMessageBox.warning(None, 'AIME', 'AIME could not start its service on this computer.\nQuit AIME and open it again.')
+        else:
+            QMessageBox.warning(None, 'AIME', 'aime.service is not running and could not be started.\nTry: systemctl --user start aime')
+    w = Main(); w.setWindowIcon(icon)
+    def shutdown(*_):                                          # never leave the voice worker or its audio player behind
+        try:
+            if w.jv: w.jv.voice_stop()
+        except Exception: pass
+        try:
+            import privsession
+            privsession.wipe()
+        except Exception:
+            pass
+    app.aboutToQuit.connect(shutdown); atexit.register(shutdown)
+    for sig in ((signal.SIGTERM, signal.SIGINT) if IS_WIN else (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)): signal.signal(sig, lambda *_: app.quit())
+    try: install_signal_wakeup(app)
+    except Exception:
+        if not IS_WIN: raise
+    if not os.environ.get('AIME_GUI_NOSINGLE'):
+        srv = QLocalServer(); srv.listen(name); srv.newConnection.connect(lambda: on_local(srv.nextPendingConnection(), w))
+    if '--minimized' in sys.argv: w.showMinimized()
+    else: w.show()
+    if '--ask' in sys.argv: QTimer.singleShot(900, w.ask_focus)
+    sys.exit(app.exec())
+
+
+if __name__ == '__main__':
+    harden_process()
+    main()
