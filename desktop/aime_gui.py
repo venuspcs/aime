@@ -26,6 +26,22 @@ APP_ID = 'io.github.venuspcs.AIME'
 IS_WIN = sys.platform == 'win32'   # 3.1.0: native Windows build; Windows-only branches live in winplat.py
 API = os.environ.get('AIME_URL', 'http://127.0.0.1:8765').rstrip('/')
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def app_version():
+    """3.2.1: the one app version, read from package.json so About and Updates can never drift from the release."""
+    for cand in (os.path.join(HERE, '..', 'package.json'), '/app/lib/aime/package.json'):
+        try:
+            with open(cand, encoding='utf-8') as fh:
+                v = str(json.load(fh).get('version') or '').strip()
+            if re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', v):
+                return v
+        except (OSError, ValueError, AttributeError):
+            pass
+    return '3.2.1'
+
+
+APP_VERSION = app_version()
 def state_path():
     from userdata import data_dir
     return os.path.join(data_dir(), 'gui-state.json')
@@ -1343,7 +1359,7 @@ class Main(QMainWindow):
             logo = QLabel(); logo.setPixmap(QPixmap(icon)); logo.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(logo)
         title = QLabel('AIME'); title.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(title)
         build = local_build()
-        ver = QLabel('Version 3.1.0' + (f'  ({build})' if build else ''))
+        ver = QLabel('Version ' + APP_VERSION + (f'  ({build})' if build else ''))
         ver.setAlignment(Qt.AlignmentFlag.AlignCenter); ver.setWordWrap(True); v.addWidget(ver)
         # 2.0.3: Donations, near the top and hard to miss. 2.5.0: bigger, and it flashes at launch.
         don = QLabel('<div style="font-size:18pt"><b>❤ Keep AIME free: please donate ❤</b></div>'
@@ -1377,7 +1393,7 @@ class Main(QMainWindow):
         self.about_hw.setWordWrap(True)
         v.addWidget(self.about_hw)
         from update_ui import UpdatePanel
-        self.update_panel = UpdatePanel('3.1.0', w)
+        self.update_panel = UpdatePanel(APP_VERSION, w)
         v.addWidget(self.update_panel)
         v.addStretch(1)
         self.tabs.addTab(w, 'About')

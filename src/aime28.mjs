@@ -2,6 +2,9 @@
 // Hardware (boards, GPU, drive speed, repair checks, GPU compute), Gutenberg ebooks, ZIM updates, Ask Cyberdeck, MOBI.
 import * as W28 from './win28.mjs'   // 3.1.0 Windows helpers (unused on Linux)
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import http from 'node:http'; import crypto from 'node:crypto'; import zlib from 'node:zlib'
+
+// 3.2.1: user agent version comes from package.json
+const AIME_UA_VERSION = (() => { try { return String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '3.2.1') } catch { return '3.2.1' } })()
 import { spawnSync, spawn } from 'node:child_process'
 import { parseDdg } from './research.mjs'
 
@@ -48,7 +51,7 @@ export function xHandle(input) {
   if (!m) return ''; return /^(home|search|explore|i|intent|share|hashtag|settings|messages)$/i.test(m[1]) ? '' : m[1]
 }
 const UA = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'accept-language': 'en-US,en;q=0.9', accept: 'application/json,text/html;q=0.9,*/*;q=0.8' }   // 2.8.2: a real browser user agent
-export const APP_UA = { 'user-agent': 'AIME/3.1.0 (offline AI assistant; +https://github.com/venuspcs/aime)', accept: 'application/json' }
+export const APP_UA = { 'user-agent': `AIME/${AIME_UA_VERSION} (offline AI assistant; +https://github.com/venuspcs/aime)`, accept: 'application/json' }
 // 2.8.2: a browser user agent first; some public APIs (vxtwitter) block browser-looking requests with 403, so a 403/429 retries once as AIME.
 async function getText(url, f, t = 9000, headers = UA) { let r = await f(url, { headers, signal: AbortSignal.timeout(t) }); if ((r.status === 403 || r.status === 429) && headers !== APP_UA) r = await f(url, { headers: APP_UA, signal: AbortSignal.timeout(t) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text() }
 async function getJson(url, f, t = 9000, headers = UA) { return JSON.parse(await getText(url, f, t, headers)) }

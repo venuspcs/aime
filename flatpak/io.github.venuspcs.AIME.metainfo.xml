@@ -9,6 +9,11 @@
   <launchable type="desktop-id">io.github.venuspcs.AIME.desktop</launchable>
   <url type="homepage">https://github.com/venuspcs/aime</url>
   <releases>
+    <release version="3.2.1" date="2026-12-19">
+      <description>
+        <p>AIME 3.2.1: seamless in-app updates with automatic restart on Linux and Windows. Updates now target the installed Flatpak scope (system or user) with clean duplicate removal and launcher handling, and AIME automatically restarts into the new version once an update completes.</p>
+      </description>
+    </release>
     <release version="3.2.0" date="2026-12-19">
       <description>
         <p>Security, stability, and supply-chain hardening release addressing 10 community reports: Ed25519 release signing and rollback checksum verification, committed npm lockfile with clean high/critical audit and exact PyQt6 pins, digest-pinned Local AI and voice downloads, chat and Bots link confirmation prompts, strict /api/ctx-variant model validation, exact model license labels from Ollama metadata, quoted systemd drop-in paths for spaces and percent signs, singleton aime open daemon check, proper HTTP 502 error handling on failed git clones, and session-layer reliability fixes for long local-model runs.</p>

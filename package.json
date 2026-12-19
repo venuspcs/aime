@@ -1,6 +1,6 @@
 {
   "name": "aime",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "AIME - the offline AI super-agent for Linux (x86_64 and ARM64) and Windows (x64)",
   "type": "module",
   "bin": {

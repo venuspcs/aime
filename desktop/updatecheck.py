@@ -555,3 +555,338 @@ def _message(picked):
         where = 'the Cyberdeck OS Flatpak remote' if picked.get('source') == 'flatpak' else 'GitHub'
         return 'A newer AIME is available from %s. This copy is %s. Latest is %s.' % (where, current, latest)
     return 'This copy is %s. Latest listed is %s.' % (current, latest)
+
+
+# ---------------- 3.2.1: install into the scope AIME is actually installed in, then restart ----------------
+# Cyberdeck OS pre-installs AIME as a system Flatpak. A user-only install left the old system copy
+# (and its daemon) in charge, so the launcher kept opening the old version.
+
+SCOPE_MARK = 'X-AIME-Scope-Override=user'
+RESTART_STATUS = '%s is installed. AIME is restarting into the new version now.'
+
+
+def host_argv(argv):
+    """Run any host command (flatpak, pkexec, sh, cp) on the host when AIME is in the sandbox."""
+    argv = [str(a) for a in argv]
+    if in_flatpak():
+        argv = [host_visible_path(part) for part in argv]
+        return ['/usr/bin/flatpak-spawn', '--host', *argv]
+    return argv
+
+
+def host_home():
+    return os.path.expanduser('~')
+
+
+def parse_installations(text, app_id=APP_ID):
+    """Scopes ('system' / 'user') that hold app_id, from 'flatpak list --app --columns=application,installation'."""
+    scopes = set()
+    for line in str(text or '').splitlines():
+        parts = [p.strip() for p in (line.split('\t') if '\t' in line else line.split())]
+        if len(parts) < 2 or parts[0] != app_id:
+            continue
+        inst = parts[1].lower()
+        if inst == 'user' or inst.endswith('/flatpak') and '/.local/' in inst:
+            scopes.add('user')
+        elif inst == 'system' or inst.startswith('/'):
+            scopes.add('system')
+    return scopes
+
+
+def detect_scopes(run=None):
+    import subprocess
+    run = run or (lambda argv: subprocess.run(host_argv(argv), capture_output=True, text=True, timeout=30))
+    try:
+        out = run(['flatpak', 'list', '--app', '--columns=application,installation'])
+    except Exception:
+        return set()
+    return parse_installations(getattr(out, 'stdout', '') or '')
+
+
+def target_scope(scopes):
+    """system when a system copy exists (alone or next to a user copy); otherwise user."""
+    return 'system' if 'system' in (scopes or ()) else 'user'
+
+
+def user_bundle_argv(bundle_path):
+    return ['flatpak', 'install', '--user', '--noninteractive', '--reinstall', '-y', bundle_path]
+
+
+def system_bundle_argv(bundle_path):
+    # A non-root user gets "Flatpak system operation InstallBundle not allowed for user"; pkexec asks for permission.
+    return ['pkexec', 'flatpak', 'install', '--system', '--noninteractive', '--reinstall', '-y', bundle_path]
+
+
+def user_remote_argv(remote):
+    return ['flatpak', 'install', '--user', '--noninteractive', '-y', remote, APP_ID]
+
+
+def system_remote_argv(remote):
+    return ['pkexec', 'flatpak', 'install', '--system', '--noninteractive', '-y', remote, APP_ID]
+
+
+def uninstall_user_argv():
+    return ['flatpak', 'uninstall', '--user', '--noninteractive', '-y', APP_ID]
+
+
+def kill_all_argv():
+    return ['flatpak', 'kill', APP_ID]
+
+
+def run_scope_argv(scope):
+    return ['flatpak', 'run', '--system' if scope == 'system' else '--user', APP_ID]
+
+
+def restart_host_argv(scope):
+    """Detached host command that relaunches AIME from the scope that was just updated."""
+    inner = 'sleep 2; exec flatpak run %s %s' % ('--system' if scope == 'system' else '--user', APP_ID)
+    return host_argv(['setsid', '-f', 'sh', '-c', inner])
+
+
+def command_is_scoped_install(argv):
+    """Allow the user-level install, or exactly pkexec + a system flatpak install. Never sudo/su/doas."""
+    argv = strip_flatpak_spawn(argv)
+    lowered = [str(p).lower() for p in argv]
+    if any(p in ('sudo', 'su', 'doas', 'sudoedit') for p in lowered):
+        return False
+    if command_is_user_level(argv):
+        return True
+    if lowered[:2] == ['pkexec', 'flatpak'] and 'install' in lowered and '--system' in lowered and '--user' not in lowered:
+        return lowered.count('pkexec') == 1
+    return False
+
+
+def force_user_exec_text(text):
+    """Make every flatpak run line in a desktop file pass --user."""
+    out = []
+    for line in str(text or '').splitlines():
+        if line.startswith('Exec=') and re.search(r'\bflatpak\s+run\b', line):
+            line = re.sub(r'\s--system\b', '', line)
+            if not re.search(r'\bflatpak\s+run\s+--user\b', line):
+                line = re.sub(r'\bflatpak(\s+run)\b', r'flatpak\1 --user', line, count=1)
+        out.append(line)
+    body = '\n'.join(out)
+    if SCOPE_MARK not in body:
+        body = body.replace('[Desktop Entry]', '[Desktop Entry]\n' + SCOPE_MARK, 1)
+    return body + '\n'
+
+
+DEFAULT_USER_DESKTOP = """[Desktop Entry]
+%s
+Name=AIME
+GenericName=Offline AI Coding Agent
+Comment=Build, fix and clone software with local AI models
+Exec=flatpak run --user --command=aime-launch io.github.venuspcs.AIME
+Icon=io.github.venuspcs.AIME
+StartupWMClass=io.github.venuspcs.AIME
+Terminal=false
+Type=Application
+Categories=Development;IDE;
+Keywords=AI;LLM;Ollama;agent;code;
+Actions=ask;
+
+[Desktop Action ask]
+Name=Ask AIME
+Exec=flatpak run --user --command=aime-launch io.github.venuspcs.AIME --ask
+""" % SCOPE_MARK
+
+
+def _host_read(path, run):
+    try:
+        out = run(host_argv(['cat', path]), capture_output=True, text=True, timeout=15)
+    except Exception:
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def _host_write(path, text, staging_dir, run):
+    os.makedirs(staging_dir, mode=0o700, exist_ok=True)
+    staged = os.path.join(staging_dir, 'desktop-override-%s' % os.path.basename(os.path.dirname(path)).strip('.') )
+    staged = staged + '-' + os.path.basename(path)
+    with open(staged, 'w', encoding='utf-8') as fh:
+        fh.write(text)
+    run(host_argv(['mkdir', '-p', os.path.dirname(path)]), capture_output=True, text=True, timeout=15)
+    res = run(host_argv(['cp', staged, path]), capture_output=True, text=True, timeout=15)
+    try:
+        os.remove(staged)
+    except OSError:
+        pass
+    return res.returncode == 0
+
+
+def desktop_override_paths(home=None):
+    home = home or host_home()
+    return {
+        'menu': os.path.join(home, '.local', 'share', 'applications', APP_ID + '.desktop'),
+        'desktop': os.path.join(home, 'Desktop', APP_ID + '.desktop'),
+        'ask': os.path.join(home, '.local', 'share', 'applications', APP_ID + '.Ask.desktop'),
+    }
+
+
+def point_launchers_at_user(staging_dir, run=None, home=None):
+    """Fallback case: the system copy is still installed, so make menu/Desktop launchers open the user copy."""
+    import subprocess
+    run = run or subprocess.run
+    paths = desktop_override_paths(home)
+    done = []
+    menu = _host_read(paths['menu'], run)
+    if _host_write(paths['menu'], force_user_exec_text(menu) if menu else DEFAULT_USER_DESKTOP, staging_dir, run):
+        done.append(paths['menu'])
+    for key in ('desktop', 'ask'):
+        text = _host_read(paths[key], run)
+        if text is not None and _host_write(paths[key], force_user_exec_text(text), staging_dir, run):
+            done.append(paths[key])
+    try:
+        run(host_argv(['update-desktop-database', os.path.dirname(paths['menu'])]), capture_output=True, text=True, timeout=15)
+    except Exception:
+        pass
+    return done
+
+
+def clear_user_launcher_override(staging_dir, run=None, home=None):
+    """System update succeeded: drop launchers that AIME pointed at --user, so the system copy opens."""
+    import subprocess
+    run = run or subprocess.run
+    cleared = []
+    for path in desktop_override_paths(home).values():
+        text = _host_read(path, run)
+        if text is None or SCOPE_MARK not in text:
+            continue
+        if text.strip() == DEFAULT_USER_DESKTOP.strip() or path.endswith(APP_ID + '.desktop') and text.count('\n') <= DEFAULT_USER_DESKTOP.count('\n') + 1 and 'Exec=flatpak run --user --command=aime-launch' in text:
+            run(host_argv(['rm', '-f', path]), capture_output=True, text=True, timeout=15)
+        else:
+            fixed = '\n'.join(l for l in text.splitlines() if l.strip() != SCOPE_MARK)
+            fixed = re.sub(r'(\bflatpak\s+run)\s+--user\b', r'\1', fixed) + '\n'
+            _host_write(path, fixed, staging_dir, run)
+        cleared.append(path)
+    return cleared
+
+
+def install_scoped(plan, staging_dir, run=None, scopes=None, home=None):
+    """Install a prepared update into the scope AIME is installed in.
+
+    Returns {'ok', 'scope', 'fallback', 'removed_user_duplicate', 'launchers', 'output'}.
+    """
+    import subprocess
+    run = run or subprocess.run
+    scopes = detect_scopes(run) if scopes is None else set(scopes)
+    want = target_scope(scopes)
+    remote = plan.get('remote') if plan.get('source') == 'flatpak' else None
+    bundle = plan.get('bundle') or ''
+    log = []
+
+    def call(argv, timeout=900):
+        if not command_is_scoped_install(argv) and argv[:2] != ['flatpak', 'uninstall']:
+            raise ValueError('Refusing an unexpected update command.')
+        try:
+            out = run(host_argv(argv), capture_output=True, text=True, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            class R: pass
+            r = R(); r.returncode = 1; r.stdout = ''; r.stderr = str(exc)
+            return r
+        log.append(((out.stdout or '') + (out.stderr or '')).strip())
+        return out
+
+    result = {'ok': False, 'scope': want, 'fallback': False, 'removed_user_duplicate': False, 'launchers': [], 'scopes': sorted(scopes)}
+    if want == 'system':
+        argv = system_remote_argv(remote) if remote else system_bundle_argv(bundle)
+        out = call(argv)
+        if out.returncode == 0:
+            result.update(ok=True, scope='system')
+            if 'user' in scopes:
+                rm = call(uninstall_user_argv(), timeout=300)
+                result['removed_user_duplicate'] = rm.returncode == 0
+            result['launchers'] = clear_user_launcher_override(staging_dir, run, home)
+        else:
+            # Refused, cancelled, or no polkit: install for this user and point the launchers at that copy.
+            argv = user_remote_argv(remote) if remote else user_bundle_argv(bundle)
+            out = call(argv)
+            if out.returncode == 0:
+                result.update(ok=True, scope='user', fallback=True)
+                result['launchers'] = point_launchers_at_user(staging_dir, run, home)
+    else:
+        argv = user_remote_argv(remote) if remote else user_bundle_argv(bundle)
+        out = call(argv)
+        if out.returncode == 0:
+            result.update(ok=True, scope='user')
+    result['output'] = '\n'.join(x for x in log if x)[-1500:]
+    return result
+
+
+def request_daemon_shutdown(port=None, timeout=3):
+    """Ask the running AIME daemon to stop (POST /api/shutdown with this install's token)."""
+    import urllib.request
+    port = int(port or os.environ.get('AIME_PORT') or 8765)
+    base = os.environ.get('XDG_RUNTIME_DIR') or '/tmp'
+    token = ''
+    try:
+        with open(os.path.join(base, 'aime', 'api-token'), encoding='utf-8') as fh:
+            token = fh.read().strip()
+    except OSError:
+        pass
+    headers = {'Authorization': 'Bearer ' + token} if token else {}
+    try:
+        req = urllib.request.Request('http://127.0.0.1:%d/api/shutdown' % port, data=b'', method='POST', headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def schedule_linux_restart(scope, popen=None):
+    """Start the detached relaunch on the host BEFORE this AIME exits."""
+    import subprocess
+    popen = popen or subprocess.Popen
+    popen(restart_host_argv(scope), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return restart_host_argv(scope)
+
+
+def stop_linux_instances(run=None):
+    import subprocess
+    run = run or subprocess.run
+    request_daemon_shutdown()
+    try:
+        run(host_argv(kill_all_argv()), capture_output=True, text=True, timeout=20)
+    except Exception:
+        pass
+
+
+WINDOWS_RESTART_PS1 = r"""# AIME 3.2.1: finish the update after AIME closes, then open the updated AIME again.
+param([string]$Msi, [string]$AppExe, [int]$WaitPid = 0)
+$log = Join-Path (Split-Path -Parent $Msi) 'restart-after-update.log'
+function Note($m) { try { Add-Content -Path $log -Value ((Get-Date -Format s) + ' ' + $m) } catch {} }
+if ($WaitPid -gt 0) { try { Wait-Process -Id $WaitPid -Timeout 60 -ErrorAction SilentlyContinue } catch {} }
+Start-Sleep -Seconds 2
+if ($AppExe -and (Test-Path -LiteralPath $AppExe)) {
+  try { Start-Process -FilePath $AppExe -ArgumentList '--stop' -Wait -WindowStyle Hidden } catch {}
+}
+Note ('installing ' + $Msi)
+$msi = Join-Path $env:SystemRoot 'System32\msiexec.exe'
+$p = Start-Process -FilePath $msi -ArgumentList @('/i', ('"' + $Msi + '"'), '/passive', '/norestart') -Wait -PassThru
+Note ('msiexec exit ' + $p.ExitCode)
+if (($p.ExitCode -eq 0 -or $p.ExitCode -eq 3010) -and $AppExe -and (Test-Path -LiteralPath $AppExe)) {
+  Start-Sleep -Seconds 1
+  Start-Process -FilePath $AppExe
+  Note 'relaunched AIME'
+}
+"""
+
+
+def windows_app_exe():
+    base = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
+    return os.path.join(base, 'AIME', 'AIME.exe')
+
+
+def windows_restart_argv(script_path, msi_path, app_exe, wait_pid=None):
+    exe = os.path.join(os.environ.get('SystemRoot') or r'C:\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    return [exe, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
+            '-File', script_path, '-Msi', msi_path, '-AppExe', app_exe, '-WaitPid', str(int(wait_pid or 0))]
+
+
+def prepare_windows_restart(data_dir, msi_path, wait_pid=None):
+    directory = updates_dir(data_dir)
+    script = os.path.join(directory, 'restart-after-update.ps1')
+    with open(script, 'w', encoding='utf-8-sig', newline='\r\n') as fh:
+        fh.write(WINDOWS_RESTART_PS1)
+    return windows_restart_argv(script, msi_path, windows_app_exe(), wait_pid)
+

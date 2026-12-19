@@ -4,9 +4,9 @@
 
 Built by a disabled Navy veteran. Free and open source.
 
-**Current version: AIME 3.2.0** (released December 19, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
+**Current version: AIME 3.2.1** (released December 19, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
 
-[Download AIME 3.2.0](https://github.com/venuspcs/aime/releases/tag/v3.2.0) · [Watch the AIME 3.1.0 demo](https://youtu.be/HMmX4LKE3-I) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Download AIME 3.2.1](https://github.com/venuspcs/aime/releases/tag/v3.2.1) · [Watch the AIME 3.1.0 demo](https://youtu.be/HMmX4LKE3-I) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Watch the demo: AIME 3.1.0 Private Shared Memory
 
@@ -85,24 +85,24 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
    ```sh
    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
    ```
-2. Download the file for your CPU from the [AIME 3.2.0 release](https://github.com/venuspcs/aime/releases/tag/v3.2.0), plus `SHA256SUMS` (and `SHA256SUMS.sig` if you want to check the release signature), into the same folder:
-   - `AIME-3.2.0-x86_64.flatpak` for Intel and AMD PCs (about 312 MB)
-   - `AIME-3.2.0-aarch64.flatpak` for ARM64 and Raspberry Pi (about 300 MB)
+2. Download the file for your CPU from the [AIME 3.2.1 release](https://github.com/venuspcs/aime/releases/tag/v3.2.1), plus `SHA256SUMS` (and `SHA256SUMS.sig` if you want to check the release signature), into the same folder:
+   - `AIME-3.2.1-x86_64.flatpak` for Intel and AMD PCs (about 312 MB)
+   - `AIME-3.2.1-aarch64.flatpak` for ARM64 and Raspberry Pi (about 300 MB)
 3. Check the download (it should say `OK` next to your file):
    ```sh
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 4. Install and start it:
    ```sh
-   flatpak install --user AIME-3.2.0-x86_64.flatpak     # or AIME-3.2.0-aarch64.flatpak
+   flatpak install --user AIME-3.2.1-x86_64.flatpak     # or AIME-3.2.1-aarch64.flatpak
    flatpak run io.github.venuspcs.AIME
    ```
 
 Checksums:
 
 ```
-610bc0eb8b5c81b00f117c978f72ac12bd02a2a4e7e939042a8835a990bda540  AIME-3.2.0-x86_64.flatpak
-a4c76bf0f91eedca227283695ed0e530819a4283b8b06547fc00c1c9f0ca6c3b  AIME-3.2.0-aarch64.flatpak
+610bc0eb8b5c81b00f117c978f72ac12bd02a2a4e7e939042a8835a990bda540  AIME-3.2.1-x86_64.flatpak
+a4c76bf0f91eedca227283695ed0e530819a4283b8b06547fc00c1c9f0ca6c3b  AIME-3.2.1-aarch64.flatpak
 ```
 
 Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.0.2 on, use **About > Check for updates**; on 3.0.0 or older, install 3.0.2 once with the steps above. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
@@ -111,26 +111,26 @@ Older versions: [all releases](https://github.com/venuspcs/aime/releases). AIME 
 
 ## Install on Windows (x64)
 
-AIME 3.2.0 is a native Windows desktop app: the same PyQt6 window as on Linux, with AIME's bundled Vulkan llama.cpp engine and support for Ollama. It runs on 64-bit Windows (Intel/AMD). It installs for your user only, needs no administrator rights and shows no UAC prompt.
+AIME 3.2.1 is a native Windows desktop app: the same PyQt6 window as on Linux, with AIME's bundled Vulkan llama.cpp engine and support for Ollama. It runs on 64-bit Windows (Intel/AMD). It installs for your user only, needs no administrator rights and shows no UAC prompt.
 
-1. Download from the [AIME 3.2.0 release](https://github.com/venuspcs/aime/releases/tag/v3.2.0), plus `SHA256SUMS.txt`:
-   - `AIME-3.2.0-win-x64.msi` (recommended, about 307 MB)
-   - `AIME-3.2.0-win-x64.zip` (about 291 MB), if you prefer not to use an installer
+1. Download from the [AIME 3.2.1 release](https://github.com/venuspcs/aime/releases/tag/v3.2.1), plus `SHA256SUMS.txt`:
+   - `AIME-3.2.1-win-x64.msi` (recommended, about 307 MB)
+   - `AIME-3.2.1-win-x64.zip` (about 291 MB), if you prefer not to use an installer
 2. Check the download in PowerShell (compare the result with `SHA256SUMS.txt`):
    ```powershell
-   Get-FileHash .\AIME-3.2.0-win-x64.msi -Algorithm SHA256
+   Get-FileHash .\AIME-3.2.1-win-x64.msi -Algorithm SHA256
    ```
-   or in Command Prompt: `certutil -hashfile AIME-3.2.0-win-x64.msi SHA256`
+   or in Command Prompt: `certutil -hashfile AIME-3.2.1-win-x64.msi SHA256`
 3. Install:
-   - **MSI (recommended):** double-click `AIME-3.2.0-win-x64.msi`. AIME goes to `%LOCALAPPDATA%\AIME`, with shortcuts on the Desktop and in the Start Menu, and an entry in **Settings > Apps > Installed apps**.
-   - **ZIP:** unzip `AIME-3.2.0-win-x64.zip` anywhere and double-click `Install-AIME.cmd` (no administrator needed).
+   - **MSI (recommended):** double-click `AIME-3.2.1-win-x64.msi`. AIME goes to `%LOCALAPPDATA%\AIME`, with shortcuts on the Desktop and in the Start Menu, and an entry in **Settings > Apps > Installed apps**.
+   - **ZIP:** unzip `AIME-3.2.1-win-x64.zip` anywhere and double-click `Install-AIME.cmd` (no administrator needed).
 4. Open **AIME** from the Desktop or Start Menu.
 
 Checksums:
 
 ```
-5b247518d72e1df4ec19dde952fac06378145c7bf11e83cb88424accdf4aa4ca  AIME-3.2.0-win-x64.msi
-4d59f9d3209a7006110d4bdd8c21e4380eaaf177bd0a0bc86b9ce393369fbb36  AIME-3.2.0-win-x64.zip
+5b247518d72e1df4ec19dde952fac06378145c7bf11e83cb88424accdf4aa4ca  AIME-3.2.1-win-x64.msi
+4d59f9d3209a7006110d4bdd8c21e4380eaaf177bd0a0bc86b9ce393369fbb36  AIME-3.2.1-win-x64.zip
 ```
 
 Good to know on Windows:
@@ -140,7 +140,7 @@ Good to know on Windows:
 - **Voice:** the local voice stack (speaking answers, speech input and the "hey jarvis" wake word) installs from inside the app, for your user only, after you agree.
 - **Peers:** linked computers pair over TCP 8766 / UDP 8767. If another machine cannot see this one, allow those ports for your Private network in Windows Firewall. Never open them to the internet.
 - **Private Shared Memory** works on Windows too, and is off by default.
-- **Not on Windows in 3.2.0:** agent (coding) jobs, the Ask Cyberdeck helper, and a few Linux-only Local AI tools (VoiceBox, YuE2, FreeVideo, Hermes).
+- **Not on Windows in 3.2.1:** agent (coding) jobs, the Ask Cyberdeck helper, and a few Linux-only Local AI tools (VoiceBox, YuE2, FreeVideo, Hermes).
 - **Updates:** **About > Check for updates** can install a newer `-win-x64.msi` after checking its SHA-256.
 - **Uninstall:** **Settings > Apps > Installed apps > AIME > Uninstall**. Your settings, memory and projects are kept.
 

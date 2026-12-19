@@ -15,6 +15,8 @@ import * as catalog from './catalog.mjs'; import { post, trackAbort, abortTracke
 import { planWork, fallbackToLocal } from './balance.mjs'
 import * as H from './hardware.mjs'
 import { buildId } from './buildid.mjs'
+// 3.2.1: the one app version, read from package.json so every endpoint reports the released version.
+const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.2.1' } catch { return '3.2.1' } })()
 import { loadSessionToken, bearerMatches, tokenEquals, cookieValue, newJobToken } from './apitoken.mjs'
 import { appendAudit, splitRootRequests } from './rootqueue.mjs'
 import { pairingAcceptable, pairingProblem, newPairingSecret } from './pairing.mjs'
@@ -293,7 +295,7 @@ function hardwarePublic() {
 function cachedTps() {
   try { return Number(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'bench.json'), 'utf8')).tokensPerSec) || 0 } catch { return 0 }
 }
-const selfInfo = async () => ({ ...M.memInfo(), swap: M.swapInfo(), reclaimGB: +(await M.loadedModels(ollamaBase())).reduce((a, m) => a + m.sizeGB, 0).toFixed(1), name: cfg.nodeName, version: '3.0.2', remoteJobs: cfg.peer?.remoteJobs === true, build: buildId(), defaultProvider: 'ollama', platform: process.platform, ...ROLES.archInfo(), roles: ROLES.nodeRoles(cfg, { vramGB: M.memInfo().vramTotalGB || 0 }),
+const selfInfo = async () => ({ ...M.memInfo(), swap: M.swapInfo(), reclaimGB: +(await M.loadedModels(ollamaBase())).reduce((a, m) => a + m.sizeGB, 0).toFixed(1), name: cfg.nodeName, version: APP_VERSION, remoteJobs: cfg.peer?.remoteJobs === true, build: buildId(), defaultProvider: 'ollama', platform: process.platform, ...ROLES.archInfo(), roles: ROLES.nodeRoles(cfg, { vramGB: M.memInfo().vramTotalGB || 0 }),
   cpuThreads: os.cpus().length, tokensPerSec: cachedTps(), hardware: hardwarePublic(),
   models: (await router.localModels()).filter(m => !m.provider.startsWith('peer:')), busy: running(), load: +loadAvg().toFixed(2) })
 
@@ -1377,7 +1379,7 @@ async function handle(req, res, surface) {
       res.writeHead(200, headers)
       return res.end(fs.readFileSync(path.join(HERE, '..', 'gui', 'index.html')))
     }
-    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: '3.2.0' })
+    if (surface === 'peer' && p === '/api/peer/team-info') return send(res, 200, { name: cfg.nodeName, team: true, version: APP_VERSION })
     if (surface === 'peer' && p === '/api/peer/team-work' && req.method === 'POST') { const b = await body(req); let c = await botCandidates(); if (!c.length) c = await botCandidates(true); if (!c.length) return send(res, 409, { error: 'no model installed' })
       try { const t = await ollamaChat(c, Array.isArray(b.messages) ? b.messages.slice(0, 12).map(m => ({ role: String(m.role || 'user').slice(0, 12), content: String(m.content || '').slice(0, 24000) })) : [], TEAM_STEP_MS - 30000); return send(res, 200, { text: t, model: lastChatModel, node: cfg.nodeName }) } catch (e) { return send(res, 502, { error: e.message }) } }
     if (p === '/api/peer/info') {
@@ -1915,7 +1917,7 @@ function winRoute(p, req, res, url) {
     const nonce = url.searchParams.get('nonce') || ''
     if (!/^[0-9a-f]{64}$/.test(nonce)) { send(res, 400, { error: 'nonce required' }); return true }
     const key = pipeKey(runtimeDir())
-    if (p === '/api/win/ping' && req.method === 'GET') { send(res, 200, { ok: true, version: '3.1.0', port: cfg.listen.port, pid: process.pid, proof: pipeProof(key, 'ping', nonce, cfg.listen.port) }); return true }
+    if (p === '/api/win/ping' && req.method === 'GET') { send(res, 200, { ok: true, version: APP_VERSION, port: cfg.listen.port, pid: process.pid, proof: pipeProof(key, 'ping', nonce, cfg.listen.port) }); return true }
     if (p === '/api/win/shutdown' && req.method === 'POST') { send(res, 200, { stopping: true }); setTimeout(() => stop(), 250); return true }
     send(res, 404, { error: 'not found' }); return true
   }

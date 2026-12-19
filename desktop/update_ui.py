@@ -10,9 +10,10 @@ import urllib.request
 from PyQt6.QtCore import QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
+import updatecheck
 from updatecheck import (
     OFFLINE, Offline, auto_due, check_now, command_is_user_level, host_flatpak_argv,
-    load_update_settings, parse_remote_lines, prepare_github_install, prepare_remote_install,
+    install_scoped, load_update_settings, parse_remote_lines, prepare_github_install, prepare_remote_install,
     save_update_settings,
 )
 
@@ -176,13 +177,13 @@ class UpdatePanel(QWidget):
         info = self.info or {}
         if not info.get('newer'):
             return
-        if QMessageBox.question(self, 'AIME', 'Download and install %s for this user? The previous bundle is kept so you can roll back. This does not use root.' % (info.get('latest') or 'the update')) != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, 'AIME', 'Download and install %s? The previous bundle is kept so you can roll back. AIME updates the copy that is installed (a system-wide copy asks for permission) and then restarts into the new version.' % (info.get('latest') or 'the update')) != QMessageBox.StandardButton.Yes:
             return
         if os.name == 'nt':
             return self._install_windows(info)
         try:
             if info.get('source') == 'flatpak':
-                plan = prepare_remote_install(info)
+                plan = dict(prepare_remote_install(info), source='flatpak', remote=info.get('remote') or '')
             else:
                 from userdata import data_dir
                 plan = prepare_github_install(info, data_dir())
@@ -193,23 +194,36 @@ class UpdatePanel(QWidget):
         except Exception as exc:
             QMessageBox.warning(self, 'AIME', str(exc)[:400])
             return
-        if not command_is_user_level(plan['argv']):
-            QMessageBox.warning(self, 'AIME', 'AIME will not install an update with root.')
-            return
         try:
-            out = subprocess.run(host_flatpak_argv(plan['argv']), capture_output=True, text=True, timeout=600)
-        except (OSError, subprocess.TimeoutExpired) as exc:
+            from userdata import data_dir
+            result = install_scoped(plan, updatecheck.updates_dir(data_dir()))
+        except Exception as exc:
             QMessageBox.warning(self, 'AIME', str(exc)[:400])
             return
-        text = ((out.stdout or '') + '\n' + (out.stderr or '')).strip()
-        if out.returncode != 0:
-            QMessageBox.warning(self, 'AIME', (text or 'Flatpak did not install the update.')[:500])
+        if not result.get('ok'):
+            QMessageBox.warning(self, 'AIME', (result.get('output') or 'Flatpak did not install the update.')[:500])
             return
-        how = 'sha256' if plan.get('verified') == 'sha256' else 'the Flatpak signature'
-        msg = 'Installed %s after checking %s. Restart AIME to use it.' % (info.get('latest') or 'the update', how)
-        self.status.setText(msg)
-        QMessageBox.information(self, 'AIME', msg)
         self._refresh_rollback()
+        self._restart_linux(info.get('latest') or 'the update', result)
+
+    def _restart_linux(self, version, result):
+        from updatecheck import RESTART_STATUS, schedule_linux_restart, stop_linux_instances
+        scope = result.get('scope') or 'user'
+        label = str(version) if str(version).startswith('The ') else 'AIME ' + str(version)
+        msg = RESTART_STATUS % label
+        if result.get('fallback'):
+            msg = ('Installed %s for your user, because the system-wide copy could not be updated without permission. '
+                   'The AIME menu and Desktop launchers now open the updated copy. AIME is restarting into the new version now.') % version
+        self.status.setText(msg)
+        try:
+            schedule_linux_restart(scope)
+        except OSError as exc:
+            self.status.setText('Installed %s. Restart AIME to use it.' % version)
+            QMessageBox.warning(self, 'AIME', 'AIME could not restart by itself: %s. Close and open AIME again.' % str(exc)[:200])
+            return
+        stop_linux_instances()
+        from PyQt6.QtWidgets import QApplication
+        QTimer.singleShot(300, QApplication.quit)
 
     def _install_windows(self, info, path=None):
         # 3.1.0: verify, then hand the .msi to msiexec (per-user) and close AIME so its files are not in use.
@@ -221,12 +235,16 @@ class UpdatePanel(QWidget):
             self.status.setText(OFFLINE); QMessageBox.warning(self, 'AIME', OFFLINE); return
         except Exception as exc:
             QMessageBox.warning(self, 'AIME', str(exc)[:400]); return
-        if QMessageBox.question(self, 'AIME', 'The installer is checked. AIME closes now, Windows installs it for your user (no admin), then open AIME again from the Desktop or Start menu.') != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, 'AIME', 'The installer is checked. AIME closes now, Windows installs it for your user (no admin), then AIME opens again by itself in the new version.') != QMessageBox.StandardButton.Yes:
             return
+        # 3.2.1: a detached helper waits for AIME to close, runs the installer, then opens the updated AIME again.
+        from updatecheck import prepare_windows_restart
+        msi = path or plan.get('bundle') or plan['argv'][2]
         try:
-            subprocess.Popen(plan['argv'], creationflags=0x00000008 | 0x00000200, close_fds=True)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+            subprocess.Popen(prepare_windows_restart(data_dir(), msi, os.getpid()), creationflags=0x00000008 | 0x00000200 | 0x08000000, close_fds=True)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
         except OSError as exc:
             QMessageBox.warning(self, 'AIME', str(exc)[:400]); return
+        self.status.setText('Installing the update. AIME is restarting into the new version now.')
         from PyQt6.QtWidgets import QApplication
         QApplication.quit()
 
@@ -250,19 +268,15 @@ class UpdatePanel(QWidget):
             return
         if os.name == 'nt':
             return self._install_windows({}, path)
-        argv = ['flatpak', 'install', '--user', '--noninteractive', path]
-        if not command_is_user_level(argv):
-            return
-        if QMessageBox.question(self, 'AIME', 'Install the previous bundle again? This does not use root.') != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, 'AIME', 'Install the previous bundle again? AIME restarts into it afterwards.') != QMessageBox.StandardButton.Yes:
             return
         try:
-            out = subprocess.run(host_flatpak_argv(argv), capture_output=True, text=True, timeout=600)
-        except (OSError, subprocess.TimeoutExpired) as exc:
+            from userdata import data_dir
+            result = install_scoped({'bundle': path}, updatecheck.updates_dir(data_dir()))
+        except Exception as exc:
             QMessageBox.warning(self, 'AIME', str(exc)[:400])
             return
-        if out.returncode != 0:
-            QMessageBox.warning(self, 'AIME', ((out.stdout or '') + (out.stderr or ''))[:500] or 'Rollback did not finish.')
+        if not result.get('ok'):
+            QMessageBox.warning(self, 'AIME', (result.get('output') or 'Rollback did not finish.')[:500])
             return
-        msg = 'The previous bundle is installed. Restart AIME to use it.'
-        self.status.setText(msg)
-        QMessageBox.information(self, 'AIME', msg)
+        self._restart_linux('The previous bundle', result)

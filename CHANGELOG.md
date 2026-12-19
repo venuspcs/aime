@@ -4,6 +4,15 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.2.1 — 2026-12-19
+
+Updates that finish themselves, on Linux and Windows:
+
+- **Updates land in the installed copy:** the Linux updater checks whether AIME is installed system-wide (as Cyberdeck OS pre-installs her) or for the user. A system-wide copy is updated in place with permission, and a leftover user duplicate is removed, so reopening AIME always starts the new version.
+- **Clean fallback:** when the system-wide copy cannot be updated, the update installs for the user and the AIME menu and Desktop launchers open that updated copy.
+- **Automatic restart:** after an update or rollback, AIME stops the old window and background service and opens again in the new version, on Linux and on Windows.
+- **The real version everywhere:** About, the update check, and the service read the version from `package.json`, so they always match the installed release.
+
 ## 3.2.0 — 2026-12-19
 
 Security, reliability, and supply-chain hardening release addressing 10 community reports:

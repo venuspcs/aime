@@ -25,6 +25,6 @@ assert 'not in this build' in p.show_text({'binary': False})
 t = p.show_text({'binary': True, 'ready': True, 'model': 'qwen3:8b', 'mode': 'gpu', 'gpu': {'device': 'RTX', 'layers': 'all', 'usesGpu': True}, 'cache': {'tier': 'nvme', 'files': 2}})
 assert 'RTX' in t and 'nvme' in t
 assert isinstance(L.media_available(), bool)
-src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert 'Version 3.1.0' in src
+src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert "Version ' + APP_VERSION" in src
 lp = open(os.path.join(HERE, '..', 'desktop', 'librarypage.py')).read(); assert 'Meaning search' in lp and 'Research' in lp and 'EnginePanel' in lp
 print('aime_260_test ok')
