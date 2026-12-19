@@ -16,7 +16,7 @@ import { planWork, fallbackToLocal } from './balance.mjs'
 import * as H from './hardware.mjs'
 import { buildId } from './buildid.mjs'
 // 3.2.1: the one app version, read from package.json so every endpoint reports the released version.
-const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.2.1' } catch { return '3.2.1' } })()
+const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.2.2' } catch { return '3.2.2' } })()
 import { loadSessionToken, bearerMatches, tokenEquals, cookieValue, newJobToken } from './apitoken.mjs'
 import { appendAudit, splitRootRequests } from './rootqueue.mjs'
 import { pairingAcceptable, pairingProblem, newPairingSecret } from './pairing.mjs'

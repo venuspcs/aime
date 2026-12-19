@@ -34,13 +34,13 @@ export function probeArgs() {
 const fs = require('fs')
 const { spawnSync } = require('child_process')
 const host = spawnSync('/usr/bin/flatpak-spawn', ['--host', '/bin/true'], { timeout: 2000 })
-fs.writeSync(1, (host.status === 0 ? 'HOST_OK' : 'HOST_BLOCKED') + '\n')
+fs.writeSync(1, (host.status === 0 ? 'HOST_OK' : 'HOST_BLOCKED') + '\\n')
 const net = require('net')
 let finished = false
 const done = (open) => {
   if (finished) return
   finished = true
-  try { fs.writeSync(1, (open ? 'NET_OK' : 'NET_BLOCKED') + '\n') } catch {}
+  try { fs.writeSync(1, (open ? 'NET_OK' : 'NET_BLOCKED') + '\\n') } catch {}
   process.exit(0)
 }
 try {

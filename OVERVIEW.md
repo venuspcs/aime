@@ -2,7 +2,7 @@
 
 AIME (say "Amy") is the offline AI super-agent: free, offline AI for your own computer. She chats, writes and runs code, searches your offline library, shows offline maps, makes images, and links your computers so they share models and jobs. She uses local models, needs no account, and keeps your data on your machines.
 
-- **Current version:** AIME 3.2.1 (December 19, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi), and a native desktop app for Windows x64.
+- **Current version:** AIME 3.2.2 (December 19, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi), and a native desktop app for Windows x64.
 - **What she can do and how to install:** [README.md](README.md)
 - **What changed in each version:** [CHANGELOG.md](CHANGELOG.md)
 - **What comes next, including Windows on ARM64 and AIME 4.0:** [ROADMAP.md](ROADMAP.md)
@@ -20,7 +20,7 @@ AIME (say "Amy") is the offline AI super-agent: free, offline AI for your own co
 
 | Version | Released | Summary |
 | --- | --- | --- |
-| 3.2.1 | Dec 19, 2026 | Updates install into the copy of AIME that is actually installed and AIME restarts herself into the new version on Linux and Windows; About and the update check always show the real installed version |
+| 3.2.2 | Dec 19, 2026 | Updates install into the copy of AIME that is actually installed and AIME restarts herself into the new version on Linux and Windows; About and the update check always show the real installed version |
 | 3.2.0 | Dec 19, 2026 | Signed release bundles with verified rollback, pinned and verified downloads, safer links in Chat and Bots, and reliability fixes for local models |
 | 3.1.0 | Dec 17, 2026 | Private Shared Memory: optional, end-to-end encrypted memory across all your own computers with an AIME Sync Account, linked devices and revoke, recovery key |
 | 3.0.2 | Dec 16, 2026 | Optional Meko mode: one shared memory for all your AIMEs. "Remember ..." in chat, recall in any chat, New chat button, instant Meko switch |

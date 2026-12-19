@@ -14,7 +14,16 @@ export function vramFromName(name) {
   for (const [re, gb] of TABLE) if (re.test(name || '')) return gb
   return 0
 }
-export function procNvidiaGpus(root = process.env.AIME_NVIDIA_PROC || '/proc/driver/nvidia/gpus') {
+export function hasNvidiaDevice(devRoot = process.env.AIME_DEV_ROOT || '/dev') {
+  try {
+    return fs.existsSync(path.join(devRoot, 'nvidiactl')) || fs.existsSync(path.join(devRoot, 'nvidia0'))
+  } catch { return false }
+}
+export function procNvidiaGpus(root = process.env.AIME_NVIDIA_PROC || '/proc/driver/nvidia/gpus', devRoot = process.env.AIME_DEV_ROOT) {
+  // In containers, /proc/driver/nvidia/gpus can reflect the host kernel driver even when no GPU device
+  // was passed into the container. Require a real /dev/nvidia* device unless a test explicitly overrode root.
+  const explicitProc = Boolean(process.env.AIME_NVIDIA_PROC) && !devRoot
+  if (!explicitProc && !hasNvidiaDevice(devRoot || '/dev')) return []
   let ids = []
   try { ids = fs.readdirSync(root) } catch { return [] }
   return ids.map(id => {

@@ -2,7 +2,7 @@
 
 AIME is free, offline AI for your own computers: chat, coding, a Library, linked computers, maps, images, bots and a Team, all on your own hardware with no account and no cloud.
 
-Where things stand: **AIME 3.2.1 is released** (December 19, 2026), as a Flatpak for x86_64 and ARM64 on Linux and a native desktop app for Windows x64. What it does is in the [changelog](CHANGELOG.md).
+Where things stand: **AIME 3.2.2 is released** (December 19, 2026), as a Flatpak for x86_64 and ARM64 on Linux and a native desktop app for Windows x64. What it does is in the [changelog](CHANGELOG.md).
 
 AIME is built in public, so anyone can pitch in. If you want to help, open an issue or a pull request. It is free, and it stays free. If it is useful to you, you can support it at [github.com/sponsors/venuspcs](https://github.com/sponsors/venuspcs).
 
@@ -10,7 +10,7 @@ AIME is built in public, so anyone can pitch in. If you want to help, open an is
 
 Small updates on top of 3.0.0, with each one tested before it ships.
 
-- **3.2.1 (released Dec 19, 2026): updates that finish themselves.** The in-app updater updates the copy of AIME that is installed (the system-wide copy on Cyberdeck OS, or the user copy), clears a duplicate user copy, points the menu launchers at the updated copy when the system copy cannot be changed, and restarts AIME into the new version on Linux and Windows. About, the update check and the service now read the version from `package.json`.
+- **3.2.2 (released Dec 19, 2026): updates that finish themselves.** The in-app updater updates the copy of AIME that is installed (the system-wide copy on Cyberdeck OS, or the user copy), clears a duplicate user copy, points the menu launchers at the updated copy when the system copy cannot be changed, and restarts AIME into the new version on Linux and Windows. About, the update check and the service now read the version from `package.json`.
 
 - **3.2.0 (released Dec 19, 2026): signed releases and hardening.** Release bundles are signed (Ed25519) and checked by the updater, which also verifies the stored checksum before rolling back. Local AI and voice downloads are pinned to exact versions and digests, links in Chat and Bots ask before opening, and local-model sessions are more reliable.
 - **3.1.0 (released Dec 17, 2026): Private Shared Memory.** An optional, off-by-default, end-to-end encrypted memory that follows you across all your own computers, on any network, with your own AIME Sync Account. It replaces the third-party cloud memory option from 3.0.1 and 3.0.2.

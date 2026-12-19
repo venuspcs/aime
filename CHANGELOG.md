@@ -4,6 +4,14 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.2.2 (2026-12-19)
+
+- **Sandbox probe fix:** Properly escaped newline characters inside `probeArgs()` in `src/agentsandbox.mjs` so the sandbox probe script parses cleanly and prints `HOST_BLOCKED` / `NET_BLOCKED` on both bwrap and portal paths.
+- **Network preload & SSE keepalives:** Reworked `src/dsh-net-preload.mjs` to pair `undici.fetch` and `undici.Agent` from the same `undici` package (eliminating `UND_ERR_INVALID_ARG: invalid onRequestStart method` with Node's built-in undici) and filter WHATWG SSE `: keepalive` / `: stream open` comment lines.
+- **Slow CPU model streaming & retry control:** `proxyWithRepair()` now flushes SSE headers immediately and emits valid empty-delta heartbeats while waiting on slow local generations, and `dshPatchYaml()` bounds `retryPolicy.maxRetries` to `1` to avoid piling up duplicate requests in single-slot Ollama queues.
+- **Local model tool calling:** Disabled unavailable offline web tools (`web_fetch` / `web_search`) and non-essential orchestration bloat (`todo_write`, `create_goal`, `workflow`, `session-title-llm`) in sandboxed runs, and upgraded `repairToolCalls()` to handle Qwen3 `<think>...</think>`, `<tool_call>...</tool_call>`, and XML `<function=...><parameter=...>` blocks.
+- **Container GPU detection:** `procNvidiaGpus()` now requires an actual `/dev/nvidiactl` or `/dev/nvidia0` device node so containers without GPU passthrough report `gpu: false` instead of host procfs values.
+
 ## 3.2.1 — 2026-12-19
 
 Updates that finish themselves, on Linux and Windows:

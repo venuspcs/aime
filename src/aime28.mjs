@@ -4,7 +4,7 @@ import * as W28 from './win28.mjs'   // 3.1.0 Windows helpers (unused on Linux)
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import http from 'node:http'; import crypto from 'node:crypto'; import zlib from 'node:zlib'
 
 // 3.2.1: user agent version comes from package.json
-const AIME_UA_VERSION = (() => { try { return String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '3.2.1') } catch { return '3.2.1' } })()
+const AIME_UA_VERSION = (() => { try { return String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '3.2.2') } catch { return '3.2.2' } })()
 import { spawnSync, spawn } from 'node:child_process'
 import { parseDdg } from './research.mjs'
 

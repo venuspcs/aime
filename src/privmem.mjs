@@ -21,7 +21,7 @@ import { norm } from './memtext.mjs'
 export const DEFAULT_URL = 'https://aime-private-memory.venuspcs.workers.dev'
 export const KDF_PARAMS = 'scrypt:N=131072,r=8,p=1;hkdf-sha256;v1'
 export const AAD_VERSION = 1
-const UA_VERSION = (() => { try { return String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '3.2.1') } catch { return '3.2.1' } })()
+const UA_VERSION = (() => { try { return String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '3.2.2') } catch { return '3.2.2' } })()
 export const UA = `AIME/${UA_VERSION} (private shared memory; +https://github.com/venuspcs/aime)`
 const SCRYPT = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }
 const KINDS = new Set(['fact', 'note', 'pref', 'project'])
