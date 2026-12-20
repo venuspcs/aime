@@ -27,5 +27,5 @@ foreach ($l in $links) {
   $s.Description = 'AIME, the offline AI super-agent'
   $s.Save()
 }
-Write-Output "AIME 3.2.2 installed in $dest"
+Write-Output "AIME 3.2.3 installed in $dest"
 Write-Output ("Shortcuts: " + ($links -join ', '))

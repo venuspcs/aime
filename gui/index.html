@@ -99,7 +99,7 @@ async function runTask(){if(!cur)return alert('pick a project');const j=await ap
 async function jobAct(a){if(!curJob)return;if(a=='stop')await api('/api/jobs/'+curJob+'/stop',{});else await api('/api/jobs/'+curJob+'/decide',{action:a})}
 async function watch(id){curJob=id;$('log').textContent=''}
 function localStamp(ms){if(!ms)return '';const d=new Date(Number(ms));if(Number.isNaN(d.getTime()))return '';return d.toLocaleString(undefined,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'})}
-async function poll(){if(!curJob)return;const j=await api('/api/jobs/'+curJob);$('jobstate').textContent=`${j.status} on ${j.node} · ${j.model.provider}/${j.model.model} · ${localStamp(j.started)}`
+async function poll(){if(!curJob)return;const j=await api('/api/jobs/'+curJob);const am=j.actualModel||j.model||{};const fb=j.usedFallback&&j.requestedModel&&j.requestedModel.model?` (fallback from ${j.requestedModel.model})`:'';$('jobstate').textContent=`${j.status} on ${j.node} · Model: ${am.provider||''}/${am.model||''}${fb} · ${localStamp(j.started)}`
   $('log').textContent=j.events.filter(e=>!(e.type=='status'&&/step_|turn_start/.test(e.phase))).map(e=>e.type=='final'?'':(e.at?localStamp(e.at)+' ':'')+(e.type=='status'?'· '+e.phase:(e.type=='tool_call'||e.type=='tool'?'🔧 ':'')+(e.text||e.message||e.name||JSON.stringify(e)))).filter(Boolean).join('\n')+(j.result?'\n\n=== RESULT ===\n'+j.result:'');$('log').scrollTop=1e9}
 async function refreshX(){
   const spend=await api('/api/x/spend'), prices=await api('/api/x/prices'), accounts=await api('/api/x/accounts')

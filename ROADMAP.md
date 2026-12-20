@@ -2,7 +2,7 @@
 
 AIME is free, offline AI for your own computers: chat, coding, a Library, linked computers, maps, images, bots and a Team, all on your own hardware with no account and no cloud.
 
-Where things stand: **AIME 3.2.2 is released** (December 19, 2026), as a Flatpak for x86_64 and ARM64 on Linux and a native desktop app for Windows x64. What it does is in the [changelog](CHANGELOG.md).
+Where things stand: **AIME 3.2.3 is released** (December 20, 2026), as a Flatpak for x86_64 and ARM64 on Linux and a native desktop app for Windows x64. What it does is in the [changelog](CHANGELOG.md).
 
 AIME is built in public, so anyone can pitch in. If you want to help, open an issue or a pull request. It is free, and it stays free. If it is useful to you, you can support it at [github.com/sponsors/venuspcs](https://github.com/sponsors/venuspcs).
 

@@ -7,6 +7,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { hostCmd } from './deps.mjs'
 import { winHardware } from './winhw.mjs'
+import { readSystemMemory } from './models.mjs'
 
 export const CHECK_TIERS = [
   { id: 'cpu', ms: 90_000 },
@@ -271,6 +272,10 @@ export function readMachine() {
     hwmon: w ? [] : readHwmon(),
     now: Date.now(),
   })
+  if (!w) {
+    const sys = readSystemMemory()
+    if (sys.ramTotalGB > 0) profile.ram = { totalGB: sys.ramTotalGB, availGB: sys.ramAvailGB }
+  }
   return w ? withWindows(profile, winHardware()) : profile
 }
 

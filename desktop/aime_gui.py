@@ -38,7 +38,7 @@ def app_version():
                 return v
         except (OSError, ValueError, AttributeError):
             pass
-    return '3.2.2'
+    return '3.2.3'
 
 
 APP_VERSION = app_version()

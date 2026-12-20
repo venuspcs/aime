@@ -1,4 +1,4 @@
-# AIME Flatpak 3.2.2. Lives at flatpak/ in github.com/venuspcs/aime.
+# AIME Flatpak 3.2.3. Lives at flatpak/ in github.com/venuspcs/aime.
 # Build + bundle (needs network during the build for npm and pip):
 #   flatpak-builder --user --force-clean --repo=repo build-dir io.github.venuspcs.AIME.yml
 #   flatpak build-bundle repo AIME.flatpak io.github.venuspcs.AIME --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo

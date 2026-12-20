@@ -16,7 +16,7 @@ import { planWork, fallbackToLocal } from './balance.mjs'
 import * as H from './hardware.mjs'
 import { buildId } from './buildid.mjs'
 // 3.2.1: the one app version, read from package.json so every endpoint reports the released version.
-const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.2.2' } catch { return '3.2.2' } })()
+const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.2.3' } catch { return '3.2.3' } })()
 import { loadSessionToken, bearerMatches, tokenEquals, cookieValue, newJobToken } from './apitoken.mjs'
 import { appendAudit, splitRootRequests } from './rootqueue.mjs'
 import { pairingAcceptable, pairingProblem, newPairingSecret } from './pairing.mjs'
@@ -427,7 +427,7 @@ async function makePlan(job, project, task, routed, excluded, excl) {
   if (!routed) {
     const all = await router.allModels(); const chain = [project.model, ...project.fallbacks]
     const mem = M.memInfo(), loaded = await M.loadedModels(ollamaBase())
-    const nodeMem = { ...mem, reclaimGB: loaded.reduce((a, m) => a + m.sizeGB, 0) }
+    const nodeMem = M.effectiveNodeMemory(mem, loaded)
     const desktop = { ...(cfg.router || {}), marginGB: 2 }
     lines[0] += ' — project override (auto-routing off)'
     const sized = chain.map(m => {
@@ -469,7 +469,7 @@ async function makePlan(job, project, task, routed, excluded, excl) {
     if (tooBig.length) lines.push(`ℹ️ ${tooBig.length} stronger model${tooBig.length > 1 ? 's' : ''} exist but fit on no machine here (e.g. ${tooBig[0].model}, ~${tooBig[0].sizeGB} GB), so I skipped ${tooBig.length > 1 ? 'them' : 'it'}`)
   }
   let chain = d.pick ? [d.pick, ...d.stronger.slice(0, 2)] : []
-  if (d.pick && !d.stronger.length) { const fb = d.ranked.find(c => c !== d.pick && c.caps.tools && c.strength >= d.pick.strength * 0.7); if (fb) chain.push(fb) }
+  if (d.pick && !d.stronger.length && isFallbackAllowed(cfg, project, job)) { const fb = d.ranked.find(c => c !== d.pick && c.caps.tools && c.strength >= d.pick.strength * 0.7); if (fb) chain.push(fb) }
   chain = dedupeChain(chain.filter(Boolean))
   if (chain.length) {
     lines.push('✅ **Installed models I will use:**')
@@ -496,6 +496,13 @@ function machineList() {
 }
 // 2.0.3: the sandbox bridge rejects '%' (except %20), so ':' in "peer:Name" stays raw.
 const llmErr = new Map()   // 2.0.3: project -> { count, last } model endpoint errors during the current agent run
+const llmAct = new Map()   // 3.2.3: project -> { inFlight, lastActivity, lastTokenAt, tokens } active LLM progress
+const activeLocalModels = new Map()   // 3.2.3: normalized model key -> last admitted timestamp for active jobs
+function isFallbackAllowed(c, proj, j) {
+  if (typeof j?.allowFallback === 'boolean') return j.allowFallback
+  if (typeof proj?.allowFallback === 'boolean') return proj.allowFallback
+  return c?.router?.allowFallback === true
+}
 const urlSeg = s => encodeURIComponent(String(s)).replace(/%3A/gi, ':')
 // 2.0.3: files the agent changed on disk (bash heredocs count too), so "TASK COMPLETE" with nothing written is refused.
 function snapshotDir(dir) {
@@ -526,20 +533,38 @@ function dirChanged(dir, before) {
   for (const [p, sig] of now) if (before.get(p) !== sig) return true
   return false
 }
-// 2.0.3: a model already in Ollama's memory (/api/ps) is never refused or re-checked: its RAM is already in use by itself.
+// 2.0.3 / 3.2.3: a model already in Ollama's memory (/api/ps) is never refused or re-checked: its RAM is already in use by itself.
 function residentIn(loaded, model) {
-  const bare = String(model || '').split('/').pop(); const [base, tag = 'latest'] = bare.split(':')
-  return (loaded || []).some(x => x.name === bare || x.name === `${bare}:latest` || x.name === `${base}-aime:${tag}` || x.name.replace(/-aime(?=:)/, '') === bare)
+  const bare = String(model || '').split('/').pop()
+  if (!bare) return false
+  const [base, tag = 'latest'] = bare.split(':')
+  return (loaded || []).some(x => { const nm = String(x?.name || x?.model || ''); return nm === bare || nm === `${bare}:latest` || nm === `${base}-aime:${tag}` || nm.replace(/-aime(?=:)/, '') === bare })
 }
 async function isResident(model) { return residentIn(await M.loadedModels(ollamaBase()), model) }
+function normModelKey(model) {
+  const bare = String(model || '').split('/').pop()
+  const [n, t = 'latest'] = bare.split(':')
+  return `${n.replace(/-aime$/, '')}:${t}`
+}
 async function admitLocalModel(modelName) {
   const bare = String(modelName || '').split('/').pop()
+  const key = normModelKey(bare)
   if (await isResident(bare)) return { ok: true, resident: true }
+  const loaded = await M.loadedModels(ollamaBase())
+  if (M.isModelResident(loaded, bare)) {
+    activeLocalModels.set(key, Date.now())
+    return { ok: true, resident: true }
+  }
+  const lastAdmitted = activeLocalModels.get(key) || 0
+  if (!loaded.length && lastAdmitted && Date.now() - lastAdmitted < 30 * 60 * 1000 && [...jobs.values()].some(j => j.status === 'running' && normModelKey(j.model?.model) === key)) {
+    return { ok: true, resident: true }
+  }
   const tags = await router.localModels().catch(() => [])
-  const found = tags.find(m => m.model === bare)
-  const decision = M.loadDecision({ model: bare, sizeGB: found?.size ? found.size / 1e9 : 0, paramsB: M.paramsB(found || { model: bare }), mem: M.memInfo(), loaded: await M.loadedModels(ollamaBase()), swap: M.swapInfo(), limits: hardware?.limits || null })
+  const found = tags.find(m => m.model === bare || normModelKey(m.model) === key)
+  const decision = M.loadDecision({ model: bare, sizeGB: found?.size ? found.size / 1e9 : 0, paramsB: M.paramsB(found || { model: bare }), mem: M.memInfo(), loaded, swap: M.swapInfo(), limits: hardware?.limits || null })
   if (!decision.ok) return { ok: false, status: 409, error: `Refusing to load ${bare}: ${decision.why}` }
   if (decision.unload.length) await M.unloadOthers(ollamaBase(), bare)
+  activeLocalModels.set(key, Date.now())
   return { ok: true }
 }
 function bindAbort(req, res) {
@@ -583,7 +608,7 @@ async function finishLight(job, step, task) {
   emit(job, { type: 'route', text: note ? `${step.label}: ${note}` : `${step.label} on ${step.node}` })
 }
 
-async function startJob({ project: name, task, model, runOn, repo, exclude = [], clientId, balance, steps, assignment, readOnly } = {}) {
+async function startJob({ project: name, task, model, runOn, repo, exclude = [], clientId, balance, steps, assignment, readOnly, allowFallback } = {}) {
   const prior = existingClientJob(jobs.values(), clientId)
   if (prior) return prior
   if (/[{}]/.test(String(name || ''))) return { id: crypto.randomUUID(), status: 'error', result: 'A project name cannot contain { or } (that looks like an unfilled placeholder).', events: [] }
@@ -610,7 +635,7 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
   project.model = self(project.model); project.fallbacks = (project.fallbacks || []).map(f => self(asModel(f, null))).filter(Boolean)
   const excl = [...new Set([...(cfg.router.exclude || []), ...(project.exclude || []), ...exclude, ...sessionExclude])]; sessionExclude = []
   const excluded = excludeMatcher(excl)
-  const job = { id: randomUUID(), project: name, task, model: project.model, node: cfg.nodeName, status: 'pending', events: [], started: Date.now(), exclude: excl, clientId: clientId || null, steps: Array.isArray(steps) ? steps : null, assignment: assignment || '', readOnly: readOnlyJob(name, readOnly) }
+  const job = { id: randomUUID(), project: name, task, model: project.model, requestedModel: project.model, actualModel: null, usedFallback: false, fallbackFrom: null, allowFallback: typeof allowFallback === 'boolean' ? allowFallback : undefined, node: cfg.nodeName, status: 'pending', events: [], started: Date.now(), exclude: excl, clientId: clientId || null, steps: Array.isArray(steps) ? steps : null, assignment: assignment || '', readOnly: readOnlyJob(name, readOnly) }
   jobs.set(job.id, job)
   saveJob(job)
   let routed = null
@@ -736,6 +761,7 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
       }
     }
     job.model = { provider: plan.chain[0].provider, model: plan.chain[0].model }
+    job.requestedModel = { provider: plan.chain[0].provider, model: plan.chain[0].model }
     const chain = plan.chain
     try { execFileSync('/usr/bin/sudo', ['-k'], { timeout: 3000, stdio: 'ignore' }) } catch {}   // drop any cached sudo credential before an agent runs
     if (thermalPause) emit(job, { type: 'warn', text: 'GPU or CPU stayed hot for more than 10 seconds. Extra steps stay paused and only one model runs.' })
@@ -778,7 +804,8 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
         const admin = job.readOnly === true || isAdminTask(task)
         if (!jobTokens.has(job.id)) jobTokens.set(job.id, newJobToken())
         const llmErrors = { count: 0, last: '' }; llmErr.set(name, llmErrors)
-        const dopts = { llmErrors, permissionMode: admin ? 'read-only' : undefined, admin, jobId: job.id, jobToken: jobTokens.get(job.id), onChild: p => { job.proc = p } }
+        const llmActivity = { inFlight: 0, lastActivity: Date.now(), lastTokenAt: 0, tokens: 0 }; llmAct.set(name, llmActivity)
+        const dopts = { llmErrors, llmActivity, permissionMode: admin ? 'read-only' : undefined, admin, jobId: job.id, jobToken: jobTokens.get(job.id), onChild: p => { job.proc = p } }
         if (admin) emit(job, { type: 'route', text: '🔒 System task: read-only mode, no sudo/pkexec, no password prompts' })
         const patch = writePatch(project, { baseURL: `http://127.0.0.1:${cfg.listen.port}/llm/${urlSeg(name)}/${urlSeg(m.provider)}/v1`, providerId: m.provider }, modelId, { noSubagents: noSub })
         job.events.push({ type: 'info', text: `running dsh with ${m.provider}/${m.model} in ${dir}` })
@@ -865,17 +892,36 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
             job.doneSteps = [...new Set([...(job.doneSteps || []), job._noNetWarned ? 'Checked: no stubs found; live data not verified (no network in check)' : 'Verified: program ran and output checked'])]
           }
           const complete = isComplete(out.final) || !out.toolCalls
+          job.actualModel = { provider: m.provider, model: m.model }
+          job.usedFallback = !!(job._fellBack || (i > 0 && (m.model !== job.requestedModel?.model || m.provider !== job.requestedModel?.provider)))
+          if (job.usedFallback) job.fallbackFrom = job.requestedModel
           best = { result: clean(out.final) || clean(job.lastText) || '', complete }
           if (out.toolCalls) job.doneSteps = [...new Set([...(job.doneSteps || []), 'Code'])]
           if (!complete && routed && i < chain.length - 1) continue        // escalate to a stronger model
           break
         }
+        job.actualModel = { provider: m.provider, model: m.model }
         job.result = out.final
-        if (i === chain.length - 1 && !job._fellBack) {   // 2.0.3: "trying next model" really runs a fallback
-          job._fellBack = true
+        if (i === chain.length - 1 && !job._fellBack) {   // 3.2.3: automatic fallback to a smaller model is opt-in
+          const canFallback = isFallbackAllowed(cfg, project, job)
           const peer = peers.list().find(p => p.name !== m.node && (p.models || []).some(x => x.model === m.model))
-          const alt = peer ? { provider: 'peer:' + peer.name, model: m.model, node: peer.name } : await smallerInstalled(m.model).then(s => s && { provider: 'ollama', model: s.model, node: cfg.nodeName }).catch(() => null)
-          if (alt) { chain.push({ ...m, ...alt }); emit(job, { type: 'route', text: `exit ${out.code}: falling back to **${alt.model}** on ${alt.node}` }); continue }
+          const smaller = await smallerInstalled(m.model).then(s => s && { provider: 'ollama', model: s.model, node: cfg.nodeName }).catch(() => null)
+          if (canFallback) {
+            job._fellBack = true
+            const alt = peer ? { provider: 'peer:' + peer.name, model: m.model, node: peer.name } : smaller
+            if (alt) {
+              job.usedFallback = true
+              job.fallbackFrom = job.requestedModel
+              chain.push({ ...m, ...alt })
+              emit(job, { type: 'route', text: `exit ${out.code}: falling back to **${alt.model}** on ${alt.node}` })
+              continue
+            }
+          } else {
+            const hint = smaller ? ` You can switch to ${smaller.model} or enable router.allowFallback to opt in to automatic fallback.` : ' Pick another model or enable router.allowFallback to opt in to automatic fallback.'
+            const baseErr = (out.final || '').trim() || `Model ${m.model} failed (exit ${out.code}).`
+            job.result = `${baseErr} Automatic fallback to a smaller model is disabled by default so results are never silently produced by a different model.${hint}`
+            emit(job, { type: 'error', text: job.result })
+          }
         }
         job.events.push({ type: 'warn', text: `exit ${out.code}, ${i < chain.length - 1 ? 'trying next model' : 'no fallback model left'}` })
       } catch (e) { if (job.status === 'cancelled') return; job.events.push({ type: 'error', text: e.message }) }
@@ -889,7 +935,8 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
       } else {
         await Promise.all(lights.map(s => finishLight(job, s, task)))
       }
-      job.status = 'done'; job.complete = best.complete; markEnded(job); job.result = summaryWithSteps(best.result, job.doneSteps)
+      const fbBanner = job.usedFallback && job.actualModel?.model ? `⚠️ **Fallback model used:** \`${job.actualModel.model}\` (requested \`${job.requestedModel?.model || 'unknown'}\` failed)\n\n` : ''
+      job.status = 'done'; job.complete = best.complete; markEnded(job); job.result = fbBanner + summaryWithSteps(best.result, job.doneSteps)
       writeJobLog(job)
       memoryJob(job)
     } else failJob(job, job.result || 'The job failed before it recorded a result.')
@@ -976,7 +1023,9 @@ function agentSummary(job) {
   if (real.length) t += `\n\n**Files created or changed** (in ~/AIME-Projects/${job.project}):\n` + real.map(([f, a]) => `- \`${f}\` (${a})`).join('\n')
   else if (job.files?.size) t += '\n\n_No project file actually changed in this job._'
   if (job.toolCalls && !job.complete) t += '\n\n_Note: the agent stopped before confirming it was finished; check the result or ask it to continue._'
-  return t + `\n\n_Job ID: ${job.id.slice(0, 8)} (saved: send \`status ${job.id.slice(0, 8)}\` any time, or open the AIME GUI > Jobs)_`
+  const actualLabel = job.actualModel?.model || job.model?.model || ''
+  const modelNote = actualLabel ? (job.usedFallback && job.requestedModel?.model ? `Model: ${actualLabel} (fallback from ${job.requestedModel.model}) · ` : `Model: ${actualLabel} · `) : ''
+  return t + `\n\n_${modelNote}Job ID: ${job.id.slice(0, 8)} (saved: send \`status ${job.id.slice(0, 8)}\` any time, or open the AIME GUI > Jobs)_`
 }
 
 function voiceSystem(now = new Date()) {
@@ -1297,7 +1346,8 @@ const replyText = (b, res, text) => b.stream
 async function followJob(job, b, res, reattached, quiet = false) {
   const sse = !!b.stream, windowMs = ((!cfg.streamWindowSec || cfg.streamWindowSec === 270) ? 900 : cfg.streamWindowSec) * 1000, id8 = job.id.slice(0, 8)
   let gone = false; res.on('close', () => { gone = true })
-  const chunk = (content, finish = null) => { if (!gone && !res.writableEnded) res.write(`data: ${JSON.stringify({ id: job.id, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: b.model, choices: [{ index: 0, delta: content ? { content } : {}, finish_reason: finish }] })}\n\n`) }
+  const actualModelId = () => job.actualModel?.model || job.model?.model || b.model
+  const chunk = (content, finish = null) => { if (!gone && !res.writableEnded) res.write(`data: ${JSON.stringify({ id: job.id, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: actualModelId(), aime_model: actualModelId(), aime_requested_model: job.requestedModel?.model || null, aime_used_fallback: !!job.usedFallback, choices: [{ index: 0, delta: content ? { content } : {}, finish_reason: finish }] })}\n\n`) }
   let lastOut = Date.now(), sub = null
   const say = line => { if (!sse) return; chunk(line + '  \n'); lastOut = Date.now() }
   try {
@@ -1330,7 +1380,7 @@ async function followJob(job, b, res, reattached, quiet = false) {
     if (job.awaiting && !sse) return send(res, 200, { id: job.id, object: 'chat.completion', model: b.model, choices: [{ index: 0, message: { role: 'assistant', content: job.events.filter(e => e.type === 'route').slice(-12).map(e => e.text).join('\n') + `\n\n_Job ${id8}: Waiting for you: press Go or pick a model._` }, finish_reason: 'stop' }] })
     const text = agentSummary(job)
     if (sse) { chunk('\n\n---\n\n' + text); chunk('', 'stop') }
-    else send(res, 200, { id: job.id, object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: b.model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }] })
+    else send(res, 200, { id: job.id, object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: actualModelId(), aime_model: actualModelId(), aime_requested_model: job.requestedModel?.model || null, aime_used_fallback: !!job.usedFallback, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }] })
   } catch (e) {
     console.error('followJob error:', e)
     if (sse) { chunk(`\n\n⚠️ Stream error: ${e.message}. Job **${id8}** is unaffected; send \`status ${id8}\` to check it.`); chunk('', 'stop') }
@@ -1402,7 +1452,18 @@ async function handle(req, res, surface) {
         if (!gate.ok) { noteErr(gate.error); return send(res, gate.status || 409, { error: { message: gate.error } }) }
       }
       const transport = router.transportFor(ep)
-      return proxyWithRepair(ep, b.model, ep.viaPeer ? b : { ...b, keep_alive: '30m' }, res, { transport, signal: ctrl.signal, projectDir: proj.dir, onError: noteErr })
+      const act = llmAct.get(projName)
+      const onActivity = act ? ev => {
+        const now = Date.now()
+        act.lastActivity = now
+        if (ev?.type === 'token' || ev?.type === 'thinking') { act.lastTokenAt = now; act.tokens++ }
+      } : undefined
+      if (act) { act.inFlight++; act.lastActivity = Date.now() }
+      try {
+        return await proxyWithRepair(ep, b.model, ep.viaPeer ? b : { ...b, keep_alive: '30m' }, res, { transport, signal: ctrl.signal, projectDir: proj.dir, onError: noteErr, onActivity })
+      } finally {
+        if (act) act.inFlight = Math.max(0, act.inFlight - 1)
+      }
     }
     const rootPost = surface !== 'peer' && p === '/api/root-requests' && req.method === 'POST'
     if (surface !== 'peer' && !authed(req) && !rootPost && !(p.startsWith('/maps/') && req.method === 'GET' && req.aimeSameUser === true)) return send(res, 401, { error: 'unauthorized' })   // 2.8.5: the offline map page (same user only, read-only)

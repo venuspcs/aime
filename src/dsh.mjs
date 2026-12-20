@@ -198,9 +198,11 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
     const watch = (p, proxy) => {
       if (proxy) p.on('close', () => { try { proxy.close() } catch { /* already closed */ } })
       let buf = '', final = '', lastText = '', reasonKind, sid = sessionId, toolCalls = 0
-      // 2.0.2 watchdogs: stop a run that makes no progress, that repeats the same error, or whose model endpoint keeps failing.
+      // 2.0.2 / 3.2.3 watchdogs: stop a genuinely hung run (zero tokens, thinking, or tool activity),
+      // while treating active LLM token/thinking generation and read-only tool calls as real progress.
       let stopped = '', lastProgress = Date.now(), sawModel = false, lastFail = '', failCount = 0
-      const t0 = Date.now(), noProg = (cfg.dsh?.noProgressSec ?? 900) * 1000, firstMs = (cfg.dsh?.firstReplySec ?? 180) * 1000
+      const t0 = Date.now(), noProg = Number(opts.noProgressMs) > 0 ? Number(opts.noProgressMs) : (cfg.dsh?.noProgressSec ?? 900) * 1000, firstMs = (cfg.dsh?.firstReplySec ?? 180) * 1000
+      const tickMs = Number(opts.watchdogTickMs) > 0 ? Number(opts.watchdogTickMs) : 5000
       let stderrText = ''
       const stopRun = why => {
         if (stopped) return
@@ -212,9 +214,18 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
       }
       const tick = setInterval(() => {
         const now = Date.now()
+        const act = opts.llmActivity
+        if (act) {
+          if (act.tokens > 0 || act.lastTokenAt > 0) sawModel = true
+          if (act.lastTokenAt > lastProgress) lastProgress = act.lastTokenAt
+          if (act.lastActivity > lastProgress) lastProgress = act.lastActivity
+        }
         if (!sawModel && opts.llmErrors?.count > 0 && now - t0 > firstMs) stopRun(`Stopped: the model did not answer within ${Math.round(firstMs / 1000)} s (${opts.llmErrors.last || 'model endpoint error'}).`)
-        else if (now - lastProgress > noProg) stopRun(`Stopped: no file was written and no command ran for ${Math.round(noProg / 60000)} minutes.`)
-      }, 5000)
+        else if (now - lastProgress > noProg) {
+          const mins = Math.max(1, Math.round(noProg / 60000))
+          stopRun(`Stopped: no model output, thinking, or tool activity for ${mins} minute${mins === 1 ? '' : 's'}.`)
+        }
+      }, tickMs)
       tick.unref?.()
       p.on('close', () => clearInterval(tick))
       p.stdout.on('data', d => {
@@ -224,8 +235,10 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
           let ev; try { ev = JSON.parse(line) } catch { ev = { type: 'text', text: line } }
           if (ev.sessionId) sid = ev.sessionId
           if (ev.type === 'tool_call') toolCalls++
-          if (ev.type === 'text' || ev.type === 'tool_call' || ev.type === 'final' || ev.type === 'thinking') { sawModel = true; lastProgress = Date.now() }
-          if (ev.type === 'tool_result') lastProgress = Date.now()
+          if (isProgressEvent(ev)) {
+            if (ev.type !== 'tool_result' && ev.type !== 'status') sawModel = true
+            lastProgress = Date.now()
+          }
           if (ev.type === 'tool_result') {
             const res = String(ev.result ?? ev.error ?? '')
             if (ev.status === 'error' || /permission denied|not permitted|read-only file system|EACCES|EROFS|outside the (?:project|workspace)/i.test(res)) {
@@ -337,6 +350,10 @@ function capture(argv, env, cwd) {
   })
 }
 
+const PROGRESS_EVENTS = new Set(['text', 'thinking', 'reasoning', 'tool_call', 'tool_result', 'final', 'delta', 'content_delta', 'thinking_delta', 'reasoning_delta', 'tool_call_delta', 'assistant', 'turn_start', 'turn_end', 'message_start', 'message_delta', 'status'])
+export function isProgressEvent(ev) {
+  return !!(ev && typeof ev.type === 'string' && PROGRESS_EVENTS.has(ev.type))
+}
 export const isComplete = text => /TASK COMPLETE\W*$/i.test(text || '')
 export function unparsedToolCall(text) {
   const t = String(text || '').trim()

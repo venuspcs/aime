@@ -20,7 +20,7 @@ export const DEFAULTS = {
     ollama: { kind: 'ollama', baseURL: 'http://127.0.0.1:11434/v1' }
   },
   defaultModel: { provider: 'auto', model: 'auto' },   // 'auto' = AIME's model router; a project's own "model" always wins
-  router: { preferCoder: 'qwen3:14b', marginGB: 3, kvGB: 1.5, maxParamsB: null, localBonus: 1.0, exclude: [] }, // exclude: persistent model-name substrings the router never uses
+  router: { preferCoder: 'qwen3:14b', marginGB: 3, kvGB: 1.5, maxParamsB: null, localBonus: 1.0, exclude: [], allowFallback: false }, // 3.2.3: automatic fallback to a smaller model is opt-in
   plan: { delaySec: 10, askOnSuggestions: true, consentTimeoutMin: 30 }, // model plan shown before every job; pause lets the user STOP
   balance: { enabled: true },           // split work across paired machines when two or more are online
   catalog: { enabled: true, ttlHours: 24, maxSuggestions: 3, betterFactor: 1.25, newDays: 90 }, // better/newer model check (Ollama library, cached)
@@ -121,6 +121,7 @@ export function loadProject(dir, global) {
     fallbacks, exclude: Array.isArray(p.exclude) ? p.exclude : (typeof p.exclude === 'string' && p.exclude ? p.exclude.split(',').map(s => s.trim()).filter(Boolean) : []),
     providers,
     runOn: trusted.runOn || 'auto',
+    allowFallback: typeof trusted.allowFallback === 'boolean' ? trusted.allowFallback : (typeof workspace.allowFallback === 'boolean' ? workspace.allowFallback : undefined),
     skills: Array.isArray(trusted.skills) ? trusted.skills : []
   }
 }

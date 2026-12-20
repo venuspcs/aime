@@ -226,9 +226,10 @@ export async function proxyWithRepair(ep, upstreamModel, body, res, opts = {}) {
     }
   }
   const stopHb = () => { if (hb) { clearInterval(hb); hb = null } }
+  opts.onActivity?.({ type: 'start' })
   let r
   try {
-    r = await sendUpstream(ep.baseURL + '/chat/completions', ep.headers, { ...body, messages: hintDeniedWrites(body.messages, opts.projectDir), model: upstreamModel, stream: false, stream_options: undefined }, opts.signal)
+    r = await sendUpstream(ep.baseURL + '/chat/completions', ep.headers, { ...body, messages: hintDeniedWrites(body.messages, opts.projectDir), model: upstreamModel, stream: wantStream ? true : false, stream_options: undefined }, opts.signal)
   } catch (e) {
     stopHb()
     if (res.writableEnded) return
@@ -251,7 +252,75 @@ export async function proxyWithRepair(ep, upstreamModel, body, res, opts = {}) {
     }
     res.writeHead(r.status, { 'content-type': 'application/json' }); return res.end(errText)
   }
-  const j = await r.json()
+  const ct = String(r.headers?.['content-type'] || r.headers?.get?.('content-type') || '').toLowerCase()
+  let j
+  if (wantStream && ct.includes('text/event-stream') && r.stream) {
+    const dec = new TextDecoder()
+    let sseBuf = '', accContent = '', accReasoning = '', accId = '', accModel = upstreamModel, accCreated = 0, accUsage = null, accFinish = 'stop'
+    const tcMap = new Map()
+    for await (const raw of r.stream) {
+      sseBuf += typeof raw === 'string' ? raw : dec.decode(raw, { stream: true })
+      let nl
+      while ((nl = sseBuf.indexOf('\n')) >= 0) {
+        const line = sseBuf.slice(0, nl).trim()
+        sseBuf = sseBuf.slice(nl + 1)
+        if (!line || line.startsWith(':') || !line.startsWith('data:')) continue
+        const payload = line.slice(5).trim()
+        if (!payload || payload === '[DONE]') continue
+        let ev
+        try { ev = JSON.parse(payload) } catch { continue }
+        if (ev.id) accId = ev.id
+        if (ev.model) accModel = ev.model
+        if (ev.created) accCreated = ev.created
+        if (ev.usage) accUsage = ev.usage
+        const c0 = ev.choices?.[0]
+        if (!c0) continue
+        if (c0.finish_reason) accFinish = c0.finish_reason
+        const delta = c0.delta || {}
+        const rPart = delta.reasoning ?? delta.reasoning_content
+        if (typeof rPart === 'string' && rPart.length) {
+          accReasoning += rPart
+          opts.onActivity?.({ type: 'thinking' })
+        }
+        if (typeof delta.content === 'string' && delta.content.length) {
+          accContent += delta.content
+          opts.onActivity?.({ type: 'token' })
+        }
+        if (Array.isArray(delta.tool_calls) && delta.tool_calls.length) {
+          opts.onActivity?.({ type: 'token' })
+          for (const tc of delta.tool_calls) {
+            const idx = tc.index ?? tcMap.size
+            const cur = tcMap.get(idx) || { id: tc.id || ('call_' + randomUUID().slice(0, 8)), type: tc.type || 'function', function: { name: '', arguments: '' } }
+            if (tc.id) cur.id = tc.id
+            if (tc.function?.name) cur.function.name += tc.function.name
+            if (tc.function?.arguments) cur.function.arguments += tc.function.arguments
+            tcMap.set(idx, cur)
+          }
+        }
+      }
+    }
+    const toolCalls = [...tcMap.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)
+    j = {
+      id: accId || base.id,
+      created: accCreated || base.created,
+      model: accModel || upstreamModel,
+      choices: [{
+        index: 0,
+        message: {
+          role: 'assistant',
+          content: accContent,
+          ...(accReasoning ? { reasoning: accReasoning } : {}),
+          ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
+        },
+        finish_reason: accFinish,
+      }],
+      ...(accUsage ? { usage: accUsage } : {}),
+    }
+  } else {
+    j = await r.json()
+    opts.onActivity?.({ type: 'token' })
+  }
+  opts.onActivity?.({ type: 'done' })
   stopHb()
   const ch = j.choices?.[0]
   if (!ch) {

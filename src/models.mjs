@@ -188,10 +188,91 @@ function readAmdVram() {
   return { free, total: totalBytes, gttFree, present, discrete }
 }
 
-export function memInfo() {
+// 3.2.3: single shared system-memory helper used by both route planning and the 409 load guard.
+// On Linux, reads /proc/meminfo MemAvailable (fallback MemFree+Buffers+Cached) and respects cgroup v2/v1 memory limits.
+export function readSystemMemory(opts = {}) {
+  const readFileOpt = (override, filePath) => {
+    if (override !== undefined) return override
+    try { return fs.readFileSync(filePath, 'utf8') } catch { return null }
+  }
+  if (process.platform === 'win32' && opts.meminfoText === undefined) {
+    return { ramAvailGB: +(os.freemem() / 1073741824).toFixed(1), ramTotalGB: +(os.totalmem() / 1073741824).toFixed(1) }
+  }
   let avail = 0, total = 0
-  try { const t = fs.readFileSync('/proc/meminfo', 'utf8'); avail = +t.match(/MemAvailable:\s+(\d+)/)[1] / 1048576; total = +t.match(/MemTotal:\s+(\d+)/)[1] / 1048576 } catch { /* non-linux */ }
-  if (process.platform === 'win32') { avail = os.freemem() / 1073741824; total = os.totalmem() / 1073741824 }   // 3.1.0 Windows: available physical memory
+  const memText = readFileOpt(opts.meminfoText, '/proc/meminfo')
+  if (typeof memText === 'string' && memText) {
+    const kb = name => {
+      const m = memText.match(new RegExp(`^${name}:\\s+(\\d+)`, 'm'))
+      return m ? Number(m[1]) / 1048576 : null
+    }
+    total = kb('MemTotal') ?? 0
+    const ma = kb('MemAvailable')
+    if (ma != null) avail = ma
+    else avail = (kb('MemFree') ?? 0) + (kb('Buffers') ?? 0) + (kb('Cached') ?? 0)
+  } else {
+    avail = os.freemem() / 1073741824
+    total = os.totalmem() / 1073741824
+  }
+  // Respect container cgroup v2/v1 memory limits if lower than host RAM
+  const hostTotalBytes = total * 1073741824
+  const v2Max = readFileOpt(opts.cgroupV2Max, '/sys/fs/cgroup/memory.max')
+  const v2Cur = readFileOpt(opts.cgroupV2Current, '/sys/fs/cgroup/memory.current')
+  if (typeof v2Max === 'string' && typeof v2Cur === 'string') {
+    const maxBytes = Number(v2Max.trim())
+    const curBytes = Number(v2Cur.trim())
+    if (Number.isFinite(maxBytes) && maxBytes > 0 && Number.isFinite(curBytes) && curBytes >= 0 && (!hostTotalBytes || maxBytes < hostTotalBytes)) {
+      const v2Stat = readFileOpt(opts.cgroupV2Stat, '/sys/fs/cgroup/memory.stat')
+      const inactM = typeof v2Stat === 'string' ? v2Stat.match(/^inactive_file\s+(\d+)/m) : null
+      const inactiveFile = inactM ? Number(inactM[1]) : 0
+      const usedBytes = Math.max(0, curBytes - inactiveFile)
+      const cgTotalGB = maxBytes / 1073741824
+      const cgAvailGB = Math.max(0, (maxBytes - usedBytes) / 1073741824)
+      total = total ? Math.min(total, cgTotalGB) : cgTotalGB
+      avail = avail ? Math.min(avail, cgAvailGB) : cgAvailGB
+    }
+  } else {
+    const v1Lim = readFileOpt(opts.cgroupV1Limit, '/sys/fs/cgroup/memory/memory.limit_in_bytes')
+    const v1Use = readFileOpt(opts.cgroupV1Usage, '/sys/fs/cgroup/memory/memory.usage_in_bytes')
+    if (typeof v1Lim === 'string' && typeof v1Use === 'string') {
+      const limBytes = Number(v1Lim.trim())
+      const useBytes = Number(v1Use.trim())
+      if (Number.isFinite(limBytes) && limBytes > 0 && limBytes < 1e15 && Number.isFinite(useBytes) && useBytes >= 0 && (!hostTotalBytes || limBytes < hostTotalBytes)) {
+        const cgTotalGB = limBytes / 1073741824
+        const cgAvailGB = Math.max(0, (limBytes - useBytes) / 1073741824)
+        total = total ? Math.min(total, cgTotalGB) : cgTotalGB
+        avail = avail ? Math.min(avail, cgAvailGB) : cgAvailGB
+      }
+    }
+  }
+  return { ramAvailGB: +Math.max(0, avail).toFixed(1), ramTotalGB: +Math.max(0, total).toFixed(1) }
+}
+
+export function isModelResident(loaded, model) {
+  const bare = String(model || '').split('/').pop()
+  if (!bare) return false
+  const [base, tag = 'latest'] = bare.split(':')
+  const norm = s => {
+    const b = String(s || '').split('/').pop()
+    if (!b) return ''
+    const [n, t = 'latest'] = b.split(':')
+    return `${n.replace(/-aime$/, '')}:${t}`
+  }
+  const want = norm(bare)
+  return (loaded || []).some(x => {
+    const nm = String(x?.name || x?.model || '')
+    return nm === bare || nm === `${bare}:latest` || nm === `${base}-aime:${tag}` || norm(nm) === want
+  })
+}
+
+export function effectiveNodeMemory(mem, loaded = [], targetModel = '') {
+  const list = Array.isArray(loaded) ? loaded : []
+  const resident = targetModel ? isModelResident(list, targetModel) : false
+  const reclaimGB = +list.reduce((a, m) => a + (Number(m?.sizeGB) || 0), 0).toFixed(1)
+  return { ...(mem || {}), reclaimGB, resident }
+}
+
+export function memInfo() {
+  const { ramAvailGB: avail, ramTotalGB: total } = readSystemMemory()
   let vramFree = 0, vramTotal = 0, gpuKind = 'none'
   let ran = null
   const nvCard = hasNvidiaCard()
@@ -260,10 +341,13 @@ export function loadDecision({ model, sizeGB = 0, paramsB = 0, mem, loaded = [],
     const cap = mem.vramTotalGB * limits.maxVramFraction
     mem = { ...mem, vramTotalGB: cap, vramFreeGB: Math.min(mem.vramFreeGB || 0, cap) }
   }
-  const others = loaded.filter(m => m.name !== model)
-  const reclaimGB = others.reduce((a, m) => a + (m.sizeGB || 0), 0)
-  const held = others.reduce((a, m) => a + (m.sizeGB || 0), 0)
-  const nodeMem = { ...mem, reclaimGB, vramHeldGB: held }
+  if (isModelResident(loaded, model)) {
+    return { ok: true, resident: true, unload: [], why: `${model} is already loaded` }
+  }
+  const others = (loaded || []).filter(m => !isModelResident([m], model))
+  const eff = effectiveNodeMemory(mem, others, model)
+  const held = others.reduce((a, m) => a + (Number(m.sizeGB) || 0), 0)
+  const nodeMem = { ...eff, vramHeldGB: held }
   let fit = sizeGB ? fits({ sizeGB, nodeMem }, { marginGB }) : { ok: true, why: 'size unknown' }
   if (!fit.ok && held > 0) {
     const alone = fits({ sizeGB, nodeMem: { ...nodeMem, vramHeldGB: 0 } }, { marginGB })
@@ -288,7 +372,10 @@ export function zramHintFor({ sizeGB = 0, fitOk = true, swap } = {}) {
   return sizeGB >= 8 || fitOk === false
 }
 export async function loadedModels(ollamaBase) {
-  try { const r = await (await fetch(ollamaBase + '/api/ps', { signal: AbortSignal.timeout(2000) })).json(); return (r.models || []).map(m => ({ name: m.name, sizeGB: m.size / 1e9 })) } catch { return [] }
+  try {
+    const r = await (await fetch(ollamaBase + '/api/ps', { signal: AbortSignal.timeout(5000) })).json()
+    return (r.models || []).map(m => ({ name: m.name || m.model || '', sizeGB: (Number(m.size) || Number(m.size_vram) || 0) / 1e9 }))
+  } catch { return [] }
 }
 export async function releaseModel(ollamaBase, name) {
   if (!name) return

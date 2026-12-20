@@ -4,6 +4,12 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.2.3 (2026-12-20)
+
+- **Stall watchdog respects active thinking and read-only analysis**: `proxyWithRepair` now streams upstream SSE tokens (including `thinking`/`reasoning` tokens) and reports live progress to the `runDsh` watchdog, and `isProgressEvent` recognizes thinking, reasoning, delta, and read-only tool events. Long CPU reasoning and read-only audit jobs are no longer killed at 15 minutes while actively working, while genuinely hung runs with zero activity are still stopped.
+- **Unified RAM accounting across route planner and 409 load guard**: Added a single shared `readSystemMemory()` (reading Linux `/proc/meminfo` `MemAvailable` and respecting cgroup v2/v1 limits), `isModelResident()`, and `effectiveNodeMemory()` helper used by both route planning and `loadDecision`/`admitLocalModel`. Already-resident models are never refused with HTTP 409, and route plans and load checks report the exact same free RAM figure.
+- **Opt-in automatic model fallback & explicit model labeling**: Automatic fallback to a smaller model is now opt-in (`router.allowFallback: false` by default). When a requested model fails, AIME fails honestly with an actionable error instead of silently substituting a weaker model. Every job record, API/SSE response, summary, and GUI status line explicitly labels the actual model that produced the output (and shows a prominent fallback notice when fallback is opted in and used).
+
 ## 3.2.2 (2026-12-19)
 
 - **Sandbox probe fix:** Properly escaped newline characters inside `probeArgs()` in `src/agentsandbox.mjs` so the sandbox probe script parses cleanly and prints `HOST_BLOCKED` / `NET_BLOCKED` on both bwrap and portal paths.

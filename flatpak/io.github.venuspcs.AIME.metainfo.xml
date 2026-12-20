@@ -9,6 +9,11 @@
   <launchable type="desktop-id">io.github.venuspcs.AIME.desktop</launchable>
   <url type="homepage">https://github.com/venuspcs/aime</url>
   <releases>
+    <release version="3.2.3" date="2026-12-20">
+      <description>
+        <p>Fixes stall watchdog killing active thinking/read-only analysis jobs, unifies route-planner and 409 load-guard RAM accounting (MemAvailable + cgroup limits + resident model checks), makes automatic fallback to smaller models opt-in (disabled by default), and explicitly labels the actual model on every response.</p>
+      </description>
+    </release>
     <release version="3.2.2" date="2026-12-19">
       <description><p>Fixes sandbox probe escaping, Node/undici network preload compatibility, streaming SSE heartbeats for slow CPU models, SSE keepalive comment handling, lean local-model tool schemas with Qwen3 tool-call repair, and container GPU detection.</p></description>
     </release>
