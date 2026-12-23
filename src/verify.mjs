@@ -53,3 +53,91 @@ export function runStatus(testRuns = [], files = []) {
 }
 export const NO_NET_NOTE = "Couldn't verify live data: no network in the check sandbox. The program ran until it tried to reach the internet; run it yourself to see real output."
 export const SMALL_MODEL_B = 4
+
+// 3.3.0 Control 5 (Evidence-Gated Completion):
+// Deterministic, outside-the-model check that every completion requirement is backed by
+// recorded run observations (file changes, test runs, command outputs) and zero unresolved actions.
+export function evaluateCompletionEvidence({
+  dir,
+  task = '',
+  files = [],
+  testRuns = [],
+  requestedTestNames = [],
+  expectsWrite = false,
+  unresolvedActions = [],
+} = {}) {
+  const requirements = []
+  const uniqueFiles = [...new Set((files || []).map(f => String(f || '')).filter(Boolean))]
+  const runs = Array.isArray(testRuns) ? testRuns : []
+
+  if (expectsWrite) {
+    const existingFiles = uniqueFiles.filter(f => {
+      const abs = path.isAbsolute(f) ? f : (dir ? path.join(dir, f) : f)
+      try { return fs.statSync(abs).isFile() } catch { return false }
+    })
+    requirements.push({
+      id: 'files_written',
+      label: 'Written files exist on disk',
+      satisfied: existingFiles.length > 0,
+      evidence: existingFiles.map(f => ({ kind: 'file', path: f })),
+    })
+
+    const codeProblems = dir ? checkProject({ dir, task, files: uniqueFiles }) : []
+    requirements.push({
+      id: 'no_stubs_or_hardcoding',
+      label: 'No placeholder text, hardcoded live data, or invalid config syntax',
+      satisfied: codeProblems.length === 0,
+      evidence: codeProblems.length ? codeProblems.map(p => ({ kind: 'problem', text: p })) : [{ kind: 'check', text: 'checkProject passed' }],
+    })
+
+    const codeFiles = uniqueFiles.filter(f => CODE_FILE.test(f))
+    if (codeFiles.length) {
+      const rs = runStatus(runs, uniqueFiles)
+      const matchingRuns = runs.filter(r => r && (r.ok || r.netErr)).map(r => ({
+        kind: 'command',
+        command: String(r.command || '').slice(0, 200),
+        ok: !!r.ok,
+        netErr: !!r.netErr,
+      }))
+      requirements.push({
+        id: 'program_executed',
+        label: 'Changed program executed in run',
+        satisfied: rs === 'ran' || rs === 'network',
+        evidence: matchingRuns,
+      })
+    }
+  }
+
+  for (const name of (requestedTestNames || [])) {
+    const ran = runs.find(r => r && r.ok && String(r.command || '').includes(name))
+    requirements.push({
+      id: `test:${name}`,
+      label: `Requested test "${name}" ran and passed`,
+      satisfied: Boolean(ran),
+      evidence: ran ? [{ kind: 'test_run', command: String(ran.command || '').slice(0, 200), ok: true }] : [],
+    })
+  }
+
+  const unresolved = Array.isArray(unresolvedActions) ? unresolvedActions : []
+  requirements.push({
+    id: 'no_unresolved_actions',
+    label: 'Zero in-flight or uncertain actions remain',
+    satisfied: unresolved.length === 0,
+    evidence: unresolved.map(u => ({
+      kind: 'unresolved_action',
+      idempotencyKey: u.idempotencyKey || '',
+      action: u.action || '',
+      status: u.status || 'uncertain',
+    })),
+  })
+
+  const failed = requirements.filter(r => !r.satisfied)
+  return {
+    passed: failed.length === 0,
+    requirements,
+    unresolvedCount: unresolved.length,
+    summary: failed.length === 0
+      ? `Verified (${requirements.length}/${requirements.length} evidence gates passed)`
+      : `Completion blocked: ${failed.map(f => f.label).join('; ')}`,
+  }
+}

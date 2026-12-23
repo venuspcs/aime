@@ -2,7 +2,7 @@
 
 AIME (say "Amy") is the offline AI super-agent: free, offline AI for your own computer. She chats, writes and runs code, searches your offline library, shows offline maps, makes images, and links your computers so they share models and jobs. She uses local models, needs no account, and keeps your data on your machines.
 
-- **Current version:** AIME 3.2.3 (December 20, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi), and a native desktop app for Windows x64.
+- **Current version:** AIME 3.3.0 (December 23, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi), and a native desktop app for Windows x64.
 - **What she can do and how to install:** [README.md](README.md)
 - **What changed in each version:** [CHANGELOG.md](CHANGELOG.md)
 - **What comes next, including Windows on ARM64 and AIME 4.0:** [ROADMAP.md](ROADMAP.md)
@@ -20,6 +20,7 @@ AIME (say "Amy") is the offline AI super-agent: free, offline AI for your own co
 
 | Version | Released | Summary |
 | --- | --- | --- |
+| 3.3.0 | Dec 23, 2026 | Five-control agent security, HTTPS-to-HTTP downgrade protection, About tab on first run only, llama.cpp model list dropdown fix, offline libraries window restored. |
 | 3.2.3 | Dec 20, 2026 | Stall watchdog respects active thinking/read-only turns; unified MemAvailable/cgroup RAM check for route planner & 409 load guard; opt-in fallback with explicit actual-model labels. |
 | 3.2.2 | Dec 19, 2026 | Updates install into the copy of AIME that is actually installed and AIME restarts herself into the new version on Linux and Windows; About and the update check always show the real installed version |
 | 3.2.0 | Dec 19, 2026 | Signed release bundles with verified rollback, pinned and verified downloads, safer links in Chat and Bots, and reliability fixes for local models |

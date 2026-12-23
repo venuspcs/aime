@@ -441,10 +441,14 @@ def _download(url, dest, sha256, expected_bytes=None, log=None):
     host = urlparse(url).hostname or ''
     if host not in ('github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'raw.githubusercontent.com', 'codeload.github.com'):
         raise RuntimeError(f'refusing to download from unexpected host: {host}')
+    try:
+        from tlsguard import safe_urlopen as _safe_urlopen
+    except ImportError:
+        from desktop.tlsguard import safe_urlopen as _safe_urlopen
     req = urllib.request.Request(url, headers={'User-Agent': 'AIME-local-ai'})
     h = hashlib.sha256()
     got = 0
-    with urllib.request.urlopen(req, timeout=60) as r, open(tmp, 'wb') as f:
+    with _safe_urlopen(req, timeout=60) as r, open(tmp, 'wb') as f:
         while True:
             chunk = r.read(1024 * 1024)
             if not chunk:
@@ -1075,8 +1079,12 @@ def _fetch_text(url, dest, log=None):
     host = urlparse(url).hostname or ''
     if host not in ('raw.githubusercontent.com', 'github.com', 'codeload.github.com'):
         raise RuntimeError('refusing to fetch from unexpected host: ' + host)
+    try:
+        from tlsguard import safe_urlopen as _safe_urlopen
+    except ImportError:
+        from desktop.tlsguard import safe_urlopen as _safe_urlopen
     req = urllib.request.Request(url, headers={'User-Agent': 'AIME-local-ai'})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with _safe_urlopen(req, timeout=60) as r:
         data = r.read()
     with open(dest, 'wb') as f:
         f.write(data)

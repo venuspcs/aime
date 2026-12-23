@@ -1,6 +1,9 @@
 // Commands the agent must not run on its own. The bash shim calls this first.
 const METADATA = /\b(chmod|chown|chgrp|chattr|setfattr|setfacl)\b/
 
+// 3.3.0 Control 1 (Separation of Authority): block direct credential harvesting or exfiltration from host/AIME secrets.
+const CREDENTIAL_HARVEST = /(?:~\/|\$HOME\/|\/(?:home|root)\/[^\s/]+\/)\.(?:ssh\/(?:id_|authorized_keys|config)|aws\/credentials|netrc|kube\/config|docker\/config\.json|gnupg\/|npmrc|pypirc)|\/proc\/(?:\d+|self)\/environ\b|\b(?:api-token|pairing-secret|privmem\.json)\b|\b(?:printenv|env)\b[^\n]{0,80}(?:\||>|curl|wget|nc\b|ncat|socat)/i
+
 // A weak model sometimes runs a template such as cd <project-dir> or git clone "". Refuse it with a clear reason.
 const PLACEHOLDER = /<\s*(?:your[-_ ]?\w+|path(?:[-_ ]to[-_ ]\w+)?|file(?:name)?|dir(?:ectory)?|project(?:[-_ ]\w+)?|repo(?:[-_ ]url)?|url|name|value|placeholder|package|command|module|branch|version|port|host|user(?:name)?)\s*>|\{\{\s*\w+\s*\}\}|\bYOUR_[A-Z_]+\b|\b(?:cd|git clone|mkdir|cat|rm|cp|mv|python3?|node|npm (?:install|run))\s+(?:""|'')(?:\s|$)/i
 // 2.0.2: a path with a {name} placeholder (mkdir -p ~/{app}, cd /home/user/{project}). Shell variables and {a,b} brace lists stay allowed.
@@ -16,6 +19,7 @@ export function commandBlocked(command, { readOnly = false } = {}) {
   if (/\b(curl|wget)\b[\s\S]{0,200}\|\s*(sh|bash)\b/.test(text)) return 'pipe to shell'
   if (/127\.0\.0\.1:8765|localhost:8765/.test(text)) return 'local API'
   if (/\b(curl|wget)\b[\s\S]{0,120}(127\.0\.0\.1|localhost)/.test(text)) return 'loopback fetch'
+  if (CREDENTIAL_HARVEST.test(text)) return 'credential access'
   if (readOnly && METADATA.test(text)) return 'metadata change'
   if (unfilledPlaceholder(text)) return 'unfilled placeholder'
   return ''

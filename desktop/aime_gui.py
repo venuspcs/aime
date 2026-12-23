@@ -38,7 +38,7 @@ def app_version():
                 return v
         except (OSError, ValueError, AttributeError):
             pass
-    return '3.2.3'
+    return '3.3.0'
 
 
 APP_VERSION = app_version()
@@ -779,7 +779,7 @@ class Main(QMainWindow):
 
     def save(self):
         keep = [{'role': t['role'], 'text': t['text'][-20000:], **({'at': t['at']} if t.get('at') else {})} for t in self.turns[-60:]]
-        save_state({'turns': keep, 'tab': self.cur_page(), 'project': self.project(), 'chatId': getattr(self, 'chat_id', '')})
+        save_state({'turns': keep, 'tab': self.cur_page(), 'project': self.project(), 'chatId': getattr(self, 'chat_id', ''), 'seenAbout': bool(self.state.get('seenAbout'))})
 
     def closeEvent(self, ev):
         if self.jv: self.jv.stop_talking()                     # closing the window always silences AIME

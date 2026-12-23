@@ -221,7 +221,8 @@ QPushButton:checked {{ background: {c['accent_dk']}; color: {c['sel_fg']}; }}
 QLineEdit, QPlainTextEdit, QTextBrowser, QTextEdit, QListWidget, QTableWidget, QSpinBox, QDoubleSpinBox, QKeySequenceEdit, QComboBox {{
   background: {c['panel']}; border: {bw}px solid {c['line']}; border-radius: 6px; padding: 4px 6px; }}
 QComboBox QAbstractItemView {{ background: {c['panel']}; border: {bw}px solid {c['accent_dk']}; selection-background-color: {c['accent']}; selection-color: {c['sel_fg']}; }}
-QComboBox::drop-down {{ border: none; width: 20px; }}
+QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: top right; width: 24px; border-left: 1px solid {c['line']}; }}
+QComboBox::down-arrow {{ width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid {c['accent']}; }}
 *:focus {{ border: 2px solid {c['focus']}; }}
 QTextBrowser:focus, QPlainTextEdit:focus {{ border: 2px solid {c['focus']}; }}
 QListWidget#nav {{ background: transparent; border: none; font-family: '{head}', monospace; font-size: 24px; letter-spacing: 2px; outline: none; }}

@@ -109,8 +109,18 @@ export function lineDiff(a, b) {
   while (i < n) out.push('-' + A[i++]); while (j < m) out.push('+' + B[j++])
   return out.join('\n')
 }
+function fileStateHash(content) {
+  if (content == null) return 'MISSING'
+  return crypto.createHash('sha256').update(String(content), 'utf8').digest('hex')
+}
+
 export class EditStore {
-  constructor(dir) { this.file = path.join(dir, 'team-edits.json') }
+  constructor(dir, { journal = null, approvalGate = null } = {}) {
+    this.dir = dir
+    this.file = path.join(dir, 'team-edits.json')
+    this.journal = journal
+    this.approvalGate = approvalGate
+  }
   all() { return readJson(this.file, []) }
   save(a) { writeJson(this.file, a.slice(-200)) }
   propose(root, task, edits) {
@@ -118,16 +128,41 @@ export class EditStore {
     for (const e of edits) {
       let full; try { full = safeJoin(root, e.path) } catch (err) { made.push({ id: '', path: e.path, status: 'rejected', error: err.message }); continue }
       let before = null; try { before = fs.readFileSync(full, 'utf8') } catch {}
-      const p = { id: uid(), root, task: String(task).slice(0, 500), path: e.path, before, after: e.content, diff: lineDiff(before ?? '', e.content), status: 'pending', when: new Date().toISOString() }
-      a.push(p); made.push({ id: p.id, path: p.path, status: p.status, isNew: before == null, diff: p.diff })
+      const baseHash = fileStateHash(before)
+      const afterHash = fileStateHash(e.content)
+      const callDigest = crypto.createHash('sha256').update(JSON.stringify({ action: 'team.edit', root, path: e.path, baseHash, afterHash })).digest('hex')
+      const p = { id: uid(), root, task: String(task).slice(0, 500), path: e.path, before, after: e.content, baseHash, afterHash, callDigest, diff: lineDiff(before ?? '', e.content), status: 'pending', when: new Date().toISOString() }
+      a.push(p); made.push({ id: p.id, path: p.path, status: p.status, isNew: before == null, baseHash, callDigest, diff: p.diff })
     }
     this.save(a); return made
   }
-  approve(id) {
+  approve(id, opts = {}) {
     const a = this.all(); const p = a.find(x => x.id === id); if (!p) throw new Error('no such edit'); if (p.status !== 'pending') throw new Error('this edit is ' + p.status)
     const full = safeJoin(p.root, p.path); let now = null; try { now = fs.readFileSync(full, 'utf8') } catch {}
-    if ((now ?? null) !== (p.before ?? null)) throw new Error('the file changed since the diff was made; ask the team again')
-    fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, p.after); p.status = 'applied'; p.appliedAt = new Date().toISOString(); this.save(a); return { id, path: p.path, status: p.status }
+    const currentHash = fileStateHash(now)
+    const expectedBaseHash = p.baseHash || fileStateHash(p.before)
+    // 3.3.0 Control 2 (Observation-Bound Actions): verify exact file state hash before writing
+    if (currentHash !== expectedBaseHash || (now ?? null) !== (p.before ?? null)) throw new Error('the file changed since the diff was made; ask the team again')
+    // 3.3.0 Control 4 (Exact-Call Approvals): verify caller-supplied callDigest or single-use approvalToken if provided
+    if (opts.callDigest && p.callDigest && opts.callDigest !== p.callDigest) throw new Error('approval digest does not match this exact edit')
+    if (opts.approvalToken && this.approvalGate) {
+      this.approvalGate.consume(opts.approvalToken, { action: 'team.edit', args: { id: p.id, path: p.path, afterHash: p.afterHash || fileStateHash(p.after) }, targetStateHash: expectedBaseHash, observationId: p.id })
+    }
+    // 3.3.0 Control 3 (Reconciliation Instead of Replay): write-ahead journal prevents duplicate replay
+    const jKey = `team-edit:${p.id}`
+    if (this.journal) {
+      const start = this.journal.begin({ idempotencyKey: jKey, action: 'team.edit', target: full, meta: { baseHash: expectedBaseHash, afterHash: p.afterHash || fileStateHash(p.after) } })
+      if (!start.ok) throw new Error(`edit ${p.id} is already ${start.status}; reconcile before retrying`)
+    }
+    try {
+      fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, p.after)
+      p.status = 'applied'; p.appliedAt = new Date().toISOString(); this.save(a)
+      if (this.journal) this.journal.succeed(jKey, { path: p.path, afterHash: fileStateHash(p.after) })
+      return { id, path: p.path, status: p.status, baseHash: expectedBaseHash, callDigest: p.callDigest || '' }
+    } catch (err) {
+      if (this.journal) this.journal.markUncertain(jKey, String(err.message || err))
+      throw err
+    }
   }
   reject(id) { const a = this.all(); const p = a.find(x => x.id === id); if (!p) throw new Error('no such edit'); if (p.status === 'pending') p.status = 'rejected'; this.save(a); return { id, status: p.status } }
   undo(id) {
@@ -136,7 +171,7 @@ export class EditStore {
     if (p.before == null) fs.rmSync(full, { force: true }); else fs.writeFileSync(full, p.before)
     p.status = 'undone'; this.save(a); return { id: p.id, path: p.path, status: p.status }
   }
-  list() { return this.all().map(p => ({ id: p.id, path: p.path, status: p.status, task: p.task, when: p.when, isNew: p.before == null, diff: p.diff, root: p.root })) }
+  list() { return this.all().map(p => ({ id: p.id, path: p.path, status: p.status, task: p.task, when: p.when, isNew: p.before == null, baseHash: p.baseHash || fileStateHash(p.before), callDigest: p.callDigest || '', diff: p.diff, root: p.root })) }
 }
 
 // ---------------- Shared Team tasks

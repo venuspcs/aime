@@ -168,7 +168,7 @@ assert not uc.command_is_user_level(['flatpak', 'install', '--system', bundle])
 # --- version consistency across package.json, aime_gui.py, server.mjs, aime.wxs, metainfo.xml ---
 import json, re as _re
 pkg_ver = json.load(open(os.path.join(ROOT, 'package.json'), encoding='utf-8'))['version']
-assert pkg_ver == '3.2.3', pkg_ver
+assert pkg_ver == '3.3.0', pkg_ver
 import aime_gui
 assert aime_gui.APP_VERSION == pkg_ver, aime_gui.APP_VERSION
 gui_src = open(os.path.join(ROOT, 'desktop', 'aime_gui.py'), encoding='utf-8').read()

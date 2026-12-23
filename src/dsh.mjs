@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 // DeepSeek Harness bridge: AIME does not implement an agent loop. It writes a per-project
 // dsh patch overlay (provider + default model) and runs `dsh headless --patch <file> --json`.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'
+import { scrubEnvForAgent, scrubSecrets } from './secretscrub.mjs'
 import os from 'node:os'
 import { hostCmd } from './deps.mjs'
 import { resolveBwrap, sandboxArgv, portalSandboxArgv, inFlatpak, hiddenDirs, probeArgs, probeClosed, PORTAL_ENV_KEYS, SANDBOX_REFUSAL, SANDBOX_LEAK } from './agentsandbox.mjs'
@@ -189,7 +190,9 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
     }
     delete env.AIME_API
     for (const k of ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'SUDO_ASKPASS', 'SSH_ASKPASS']) delete env[k]
-    for (const k of Object.keys(env)) if (k !== 'AIME_LLM_KEY' && k !== 'AIME_JOB_TOKEN' && /(_KEY|_TOKEN|_SECRET|_PASSWORD|PASSWD)$/i.test(k)) delete env[k]
+    // 3.3.0 Control 1 (Separation of Authority): strip all host credentials before spawning the agent
+  const cleanEnv = scrubEnvForAgent(env, ['AIME_LLM_KEY', 'AIME_JOB_TOKEN', 'AIME_JOB_ID', 'AIME_ROOT_URL', 'AIME_READ_ONLY', 'DSH_HOME', 'HOME', 'PATH', 'NODE_OPTIONS'])
+  for (const k of Object.keys(env)) if (!(k in cleanEnv)) delete env[k]
     if (process.env.AIME_FLATPAK === '1') env.PATH = `/app/node/bin:${env.PATH || ''}`
     if ((opts.permissionMode || cfg.dsh?.permissionMode) === 'read-only') env.AIME_READ_ONLY = '1'
     const netPreload = new URL('./dsh-net-preload.mjs', import.meta.url).href
@@ -253,7 +256,8 @@ export function runDsh(cfg, project, patchFile, task, onEvent, extraEnv = {}, se
           onEvent(ev)
         }
       })
-      p.stderr.on('data', d => { const t = String(d); stderrText = (stderrText + t).slice(-4000); onEvent({ type: 'stderr', text: t }) })
+      const runtimeSecrets = [env.AIME_JOB_TOKEN, env.AIME_LLM_KEY].filter(s => s && s !== 'ollama')
+    p.stderr.on('data', d => { const t = scrubSecrets(String(d), runtimeSecrets); stderrText = (stderrText + t).slice(-4000); onEvent({ type: 'stderr', text: t }) })
       p.on('error', e => { onEvent({ type: 'error', text: e.message }); resolve({ code: -1, final: `dsh failed to start: ${e.message}` }) })
       p.on('close', code => {
         const closedHandleFlush = /flush on a closed handle/i.test(stderrText)

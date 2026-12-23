@@ -145,9 +145,14 @@ def remote_app_version(name):
     return ''
 
 
+try:
+    from tlsguard import safe_urlopen as _safe_urlopen
+except ImportError:
+    from desktop.tlsguard import safe_urlopen as _safe_urlopen
+
 def _get_json(url):
     req = urllib.request.Request(url, headers={'user-agent': 'AIME-update', 'accept': 'application/vnd.github+json'})
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    with _safe_urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode() or '[]')
 
 

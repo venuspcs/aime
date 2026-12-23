@@ -1,7 +1,7 @@
 """Opt-in mouse and keyboard control. Off by default. Every single action is shown in a window and waits for the user's approval ("Approve once" or "Deny", no "always"),
 runs as the user (never root; refuses if started as root), and is written to a log (what, when, decision; typed text is logged by length only).
 Typed command grammar (only when Control is on):  do: click 400,300 | do: double click 400,300 | do: right click 400,300 | do: move 400,300 | do: type hello | do: press ctrl+s | do: scroll down 3"""
-import json, os, re, shutil, subprocess, sys, time
+import hashlib, hmac, json, os, re, secrets, shutil, subprocess, sys, time, uuid
 from . import data_dir
 
 MAX_TYPE = 500; MAX_SCROLL = 20
@@ -167,15 +167,196 @@ def perform(a):
     except Exception as e: return False, str(e)[:200]
 
 
-class Gate:
-    """Everything that can move the mouse or press a key goes through here. enabled() and ask() are supplied by the runtime (the feature switch, and the approval window)."""
-    def __init__(self, enabled, ask): self.enabled = enabled; self.ask = ask
+_OBS_VERSION = 0
 
-    def request(self, a):
-        if not self.enabled(): log({'action': log_action(a), 'decision': 'refused: control is off'}); return False, 'Mouse and keyboard control is off. Turn it on in Settings → Eyes and hands.'
-        if (sys.platform != 'win32' and os.geteuid() == 0) or (sys.platform == 'win32' and __import__('jarvis.eyes.wininput', fromlist=['x']).elevated()): log({'action': log_action(a), 'decision': 'refused: root'}); return False, 'AIME never controls the computer as root.'
+
+def _active_window_id():
+    """Best-effort active window identity for Control 2 (Observation-Bound Actions)."""
+    if 'AIME_CONTROL_OBS_WINDOW' in os.environ:
+        return os.environ.get('AIME_CONTROL_OBS_WINDOW') or ''
+    if os.environ.get('AIME_CONTROL_FAKE'):
+        return 'test-window'
+    if sys.platform == 'win32':
+        try:
+            import ctypes
+            u32 = ctypes.windll.user32
+            hwnd = u32.GetForegroundWindow()
+            if not hwnd:
+                return ''
+            buf = ctypes.create_unicode_buffer(256)
+            u32.GetWindowTextW(hwnd, buf, 256)
+            return f'{hwnd}:{buf.value}'
+        except Exception:
+            return ''
+    if host_which('xdotool') and os.environ.get('DISPLAY'):
+        try:
+            p = subprocess.run(host_argv(['xdotool', 'getactivewindow', 'getwindowname']), capture_output=True, text=True, timeout=2)
+            if p.returncode == 0:
+                return (p.stdout or '').strip()[:200]
+        except Exception:
+            pass
+    return ''
+
+
+def capture_observation(ttl_s=60.0, screen_hash=None):
+    """3.3.0 Control 2: capture a versioned observation snapshot before proposing or approving an action."""
+    global _OBS_VERSION
+    _OBS_VERSION += 1
+    sh = screen_hash if screen_hash is not None else os.environ.get('AIME_CONTROL_OBS_HASH', '')
+    return {
+        'obs_id': uuid.uuid4().hex[:12],
+        'version': _OBS_VERSION,
+        'active_window': _active_window_id(),
+        'screen_hash': str(sh or ''),
+        'captured_at': time.time(),
+        'ttl_s': float(ttl_s),
+    }
+
+
+def preflight_check(expected_obs, current_obs, now=None):
+    """3.3.0 Control 2: verify the desktop state has not changed since observation/approval (TOCTOU guard)."""
+    if not expected_obs:
+        return True, 'ok'
+    t = time.time() if now is None else float(now)
+    age = t - float(expected_obs.get('captured_at') or 0)
+    ttl = float(expected_obs.get('ttl_s') or 60.0)
+    if age > ttl:
+        return False, f'observation expired ({age:.1f}s > {ttl:.0f}s)'
+    exp_win = expected_obs.get('active_window') or ''
+    cur_win = (current_obs or {}).get('active_window') or ''
+    if exp_win and cur_win and exp_win != cur_win:
+        return False, f'active window changed ("{exp_win}" -> "{cur_win}")'
+    exp_hash = expected_obs.get('screen_hash') or ''
+    cur_hash = (current_obs or {}).get('screen_hash') or ''
+    if exp_hash and cur_hash and exp_hash != cur_hash:
+        return False, 'screen contents changed since observation'
+    return True, 'ok'
+
+
+def call_digest(a, obs=None):
+    """3.3.0 Control 4: canonical SHA-256 digest binding exact action arguments and observation state."""
+    payload = {
+        'action': {k: a[k] for k in sorted(a.keys()) if k not in ('call_id', 'observation')},
+        'obs_id': (obs or {}).get('obs_id', ''),
+        'active_window': (obs or {}).get('active_window', ''),
+        'screen_hash': (obs or {}).get('screen_hash', ''),
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return hashlib.sha256(raw).hexdigest()
+
+
+class ExactCallApprovalStore:
+    """3.3.0 Control 4: single-use, HMAC-signed approval grants bound to exact action + observation state."""
+    def __init__(self, secret=None):
+        self._secret = secret if isinstance(secret, (bytes, bytearray)) else secrets.token_bytes(32)
+        self._grants = {}
+
+    def _sign(self, body):
+        return hmac.new(self._secret, body.encode('utf-8'), hashlib.sha256).hexdigest()
+
+    def issue(self, a, obs=None, ttl_s=60.0):
+        digest = call_digest(a, obs)
+        nonce = secrets.token_hex(16)
+        exp = time.time() + max(1.0, float(ttl_s))
+        exp_ms = int(exp * 1000)
+        body = f'{nonce}.{digest}.{exp_ms}'
+        sig = self._sign(body)
+        self._grants[nonce] = {'digest': digest, 'expires_at': exp, 'used': False}
+        return f'{body}.{sig}', digest
+
+    def consume(self, token, a, obs=None):
+        parts = str(token or '').split('.')
+        if len(parts) != 4:
+            return False, 'invalid approval token'
+        nonce, tok_digest, exp_s, sig = parts
+        expected_sig = self._sign(f'{nonce}.{tok_digest}.{exp_s}')
+        if not hmac.compare_digest(sig, expected_sig):
+            return False, 'approval signature mismatch'
+        grant = self._grants.get(nonce)
+        if not grant:
+            return False, 'approval unknown or invalidated'
+        if grant['used']:
+            return False, 'approval already used (single-use)'
+        if time.time() > grant['expires_at']:
+            self._grants.pop(nonce, None)
+            return False, 'approval expired'
+        actual = call_digest(a, obs)
+        if actual != grant['digest'] or actual != tok_digest:
+            return False, 'approval does not match exact action or observation'
+        grant['used'] = True
+        return True, actual
+
+
+class Gate:
+    """Everything that can move the mouse or press a key goes through here.
+    3.3.0 enforces Observation-Bound Actions (Control 2), Write-Ahead Reconciliation (Control 3),
+    and Exact-Call Single-Use Approvals (Control 4) outside the model."""
+    def __init__(self, enabled, ask, observe=None):
+        self.enabled = enabled
+        self.ask = ask
+        self.observe = observe or capture_observation
+        self.approvals = ExactCallApprovalStore()
+        self._call_states = {}   # call_id -> 'in_flight' | 'succeeded' | 'uncertain'
+
+    def reconcile(self, call_id, status='not_applied'):
+        """Resolve an uncertain call_id after inspecting desktop state (never auto-replayed)."""
+        if call_id not in self._call_states:
+            return False
+        if status == 'succeeded':
+            self._call_states[call_id] = 'succeeded'
+        else:
+            self._call_states.pop(call_id, None)
+        return True
+
+    def request(self, a, observation=None, call_id=None):
+        if not self.enabled():
+            log({'action': log_action(a), 'decision': 'refused: control is off'})
+            return False, 'Mouse and keyboard control is off. Turn it on in Settings → Eyes and hands.'
+        if (sys.platform != 'win32' and os.geteuid() == 0) or (sys.platform == 'win32' and __import__('jarvis.eyes.wininput', fromlist=['x']).elevated()):
+            log({'action': log_action(a), 'decision': 'refused: root'})
+            return False, 'AIME never controls the computer as root.'
+        # Control 3: refuse blind replay of already-dispatched or uncertain call_id
+        cid = call_id or a.get('call_id')
+        if cid and cid in self._call_states:
+            st = self._call_states[cid]
+            log({'action': log_action(a), 'call_id': cid, 'decision': f'refused: replay blocked ({st})'})
+            return False, f'Refused to replay action ({st}). Reconcile the screen state before trying again.'
         b, note = backend()
-        if not b: log({'action': log_action(a), 'decision': 'refused: no backend'}); return False, note
-        if not self.ask(a, describe(a), b, note): log({'action': log_action(a), 'decision': 'denied'}); return False, 'You denied that action, so nothing was done.'
-        ok, msg = perform(a); log({'action': log_action(a), 'decision': 'approved', 'ok': ok, 'result': msg, 'backend': b})
+        if not b:
+            log({'action': log_action(a), 'decision': 'refused: no backend'})
+            return False, note
+        # Control 2: bind action to observation captured before human approval
+        obs = observation if observation is not None else a.get('observation')
+        if obs is None:
+            obs = self.observe()
+        digest = call_digest(a, obs)
+        if not self.ask(a, describe(a), b, note):
+            log({'action': log_action(a), 'digest': digest[:16], 'decision': 'denied'})
+            return False, 'You denied that action, so nothing was done.'
+        # Control 4: issue & consume exact-call single-use HMAC grant bound to (action, obs)
+        token, _ = self.approvals.issue(a, obs, ttl_s=float(obs.get('ttl_s') or 60.0))
+        # Control 2 live preflight: re-observe right before execution to stop TOCTOU races
+        live_obs = self.observe()
+        ok_state, why_state = preflight_check(obs, live_obs)
+        if not ok_state:
+            log({'action': log_action(a), 'digest': digest[:16], 'decision': 'refused: stale observation', 'reason': why_state})
+            return False, f'Refused (screen changed before execution): {why_state}. Observe again before retrying.'
+        ok_tok, why_tok = self.approvals.consume(token, a, obs)
+        if not ok_tok:
+            log({'action': log_action(a), 'digest': digest[:16], 'decision': 'refused: invalid approval', 'reason': why_tok})
+            return False, f'Refused: {why_tok}.'
+        # Control 3: write-ahead in_flight record before dispatching input
+        if cid:
+            self._call_states[cid] = 'in_flight'
+        log({'action': log_action(a), 'call_id': cid or '', 'digest': digest[:16], 'decision': 'in_flight', 'backend': b})
+        try:
+            ok, msg = perform(a)
+        except Exception as exc:
+            if cid:
+                self._call_states[cid] = 'uncertain'
+            log({'action': log_action(a), 'call_id': cid or '', 'digest': digest[:16], 'decision': 'uncertain', 'error': str(exc)[:200], 'backend': b})
+            return False, f'Action outcome uncertain ({exc}); not replaying automatically.'
+        if cid:
+            self._call_states[cid] = 'succeeded' if ok else 'uncertain'
+        log({'action': log_action(a), 'call_id': cid or '', 'digest': digest[:16], 'decision': 'approved', 'ok': ok, 'result': msg, 'backend': b})
         return ok, ('Done: ' + describe(a)) if ok else f'That did not work: {msg}'

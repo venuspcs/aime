@@ -4,6 +4,14 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.3.0 (2026-12-23)
+
+- **Five-control agent security:** Separation of Authority (automatic secret redaction and strict agent environment isolation), Observation-Bound Actions (screen and file-state preflight checks against time-of-check/time-of-use changes), Reconciliation Instead of Replay (write-ahead action journal), Exact-Call Single-Use Approvals (HMAC-signed call digests), and Evidence-Gated Completion.
+- **HTTPS downgrade protection:** AIME refuses redirects that would send a secure HTTPS request on to plain HTTP.
+- **About tab on first run only:** AIME opens on the About/Donate tab the first time it starts, and straight to its main tab on every later start. The Donate button stays in the bottom right.
+- **Model list dropdown:** the llama.cpp engine's model list no longer inserts typed text as a new entry, shows up to 15 models, and has a button that opens the list.
+- **Offline libraries restored:** the "Get libraries" window (Project Nomad / Kiwix ZIMs) and the size display are complete again in this build.
+
 ## 3.2.3 (2026-12-20)
 
 - **Stall watchdog respects active thinking and read-only analysis**: `proxyWithRepair` now streams upstream SSE tokens (including `thinking`/`reasoning` tokens) and reports live progress to the `runDsh` watchdog, and `isProgressEvent` recognizes thinking, reasoning, delta, and read-only tool events. Long CPU reasoning and read-only audit jobs are no longer killed at 15 minutes while actively working, while genuinely hung runs with zero activity are still stopped.

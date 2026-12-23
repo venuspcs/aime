@@ -242,8 +242,12 @@ def _fetch_json(url, fetch=None, body=None):
     headers = {'accept': 'application/json', 'user-agent': 'AIME'}
     if data is not None:
         headers['content-type'] = 'application/json'
+    try:
+        from tlsguard import safe_urlopen as _safe_urlopen
+    except ImportError:
+        from desktop.tlsguard import safe_urlopen as _safe_urlopen
     req = urllib.request.Request(url, data=data, headers=headers, method='POST' if data is not None else 'GET')
-    with urllib.request.urlopen(req, timeout=8) as response:
+    with _safe_urlopen(req, timeout=8) as response:
         return json.loads(response.read().decode('utf-8', 'replace') or '{}')
 
 

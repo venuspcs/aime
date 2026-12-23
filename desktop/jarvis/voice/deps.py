@@ -109,9 +109,14 @@ def plan(stt=None, voice=None):
     return steps
 
 
+try:
+    from tlsguard import safe_urlopen as _safe_urlopen
+except ImportError:
+    from desktop.tlsguard import safe_urlopen as _safe_urlopen
+
 def _download(url, dest, log, sha256=None):
     os.makedirs(os.path.dirname(dest), exist_ok=True); tmp = dest + '.part'; h = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=60) as r, open(tmp, 'wb') as f:
+    with _safe_urlopen(url, timeout=60) as r, open(tmp, 'wb') as f:
         total = int(r.headers.get('content-length') or 0); got = 0; last = 0
         while True:
             b = r.read(1 << 20)

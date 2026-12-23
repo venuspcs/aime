@@ -10,13 +10,16 @@ import { resolveProjectDir, safeRepoUrl, readJsonBody, localGate, peerPortEnable
 import { listenPeer, peerFetch, clearHandshakeFailures, lockedOutPeers, peerFailureKind, peerResultMessage } from './peerlink.mjs'
 import { discoveryOwnAddresses, keyFingerprint, scanLan, scanResponse, startBeacon } from './peerscan.mjs'
 import { writePatch, runDsh, isComplete, unparsedToolCall, expectsWrittenFile, CONTINUE_PROMPT, isConversational, CHAT_SYSTEM, isAdminTask, requestedTests, missingRequestedTests } from './dsh.mjs'
-const M_isConv = t => isConversational(t); import { proxyWithRepair, scrubFakeClaims } from './toolfix.mjs'; import { checkProject, runStatus, isNetworkError, NO_NET_NOTE, CODE_FILE, SMALL_MODEL_B } from './verify.mjs'; import { progressLine } from './progress.mjs'
+const M_isConv = t => isConversational(t); import { proxyWithRepair, scrubFakeClaims } from './toolfix.mjs'; import { checkProject, runStatus, isNetworkError, NO_NET_NOTE, CODE_FILE, SMALL_MODEL_B, evaluateCompletionEvidence } from './verify.mjs'; import { progressLine } from './progress.mjs'
+import { scrubSecrets } from './secretscrub.mjs'
+import { ExactApprovalGate, callDigest } from './exactapproval.mjs'
+import { ActionJournal } from './actionjournal.mjs'
 import * as catalog from './catalog.mjs'; import { post, trackAbort, abortTracked } from './http.mjs'; import * as M from './models.mjs'; import * as deps from './deps.mjs'
 import { planWork, fallbackToLocal } from './balance.mjs'
 import * as H from './hardware.mjs'
 import { buildId } from './buildid.mjs'
 // 3.2.1: the one app version, read from package.json so every endpoint reports the released version.
-const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.2.3' } catch { return '3.2.3' } })()
+const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.3.0' } catch { return '3.3.0' } })()
 import { loadSessionToken, bearerMatches, tokenEquals, cookieValue, newJobToken } from './apitoken.mjs'
 import { appendAudit, splitRootRequests } from './rootqueue.mjs'
 import { pairingAcceptable, pairingProblem, newPairingSecret } from './pairing.mjs'
@@ -48,7 +51,7 @@ for (const f of [path.join(CONFIG_DIR, 'meko-key'), path.join(DATA_DIR, 'meko-ou
 setInterval(() => { PM.autoSync() }, 5 * 60 * 1000).unref?.()
 // a remembered fact always lands in this computer's memory notes, and in Private Shared Memory when it is on
 async function rememberFact(fact) {
-  const text = aboutUser(fact)
+  const text = scrubSecrets(aboutUser(fact))
   let local = false
   try {
     const f = memoryPath(); fs.mkdirSync(path.dirname(f), { recursive: true })
@@ -253,7 +256,9 @@ const teamWantsImage = t => /\b(make|generate|create|draw|paint|render|produce|d
 const TEAM_STEP_MS = 360000   // 2.8.8: one team step (planner, worker, reviewer) gets 6 minutes, then it fails cleanly
 const MODEL_GB = new Map()   // 2.8.8: model sizes seen by botCandidates, for the smaller-only fallback
 const botRuns = new A28.BotRuns()
-const editStore = new F6.EditStore(DATA_DIR), teamLog = new F6.TeamLog(DATA_DIR)
+const actionJournal = new ActionJournal(DATA_DIR); actionJournal.recoverUncertain()
+const approvalGate = new ExactApprovalGate()
+const editStore = new F6.EditStore(DATA_DIR, { journal: actionJournal, approvalGate }), teamLog = new F6.TeamLog(DATA_DIR)
 const secSched = new F6.SecuritySchedule(DATA_DIR, { run: lan => EX.securityCheck({ hostRun: A28.hostRun, ufwState: A28.ufwState, lanSubnets: A28.lanSubnets, lan }) }); secSched.start()   // 2.8.4: live progress + Cancel for bots
 let lastChatModel = ''
 async function botCandidates(allowTiny = false) { const models = await botModels(); for (const x of models || []) if (x && x.name) MODEL_GB.set(x.name, +x.sizeGB || 0); const mi = M.memInfo(); return A28.rankBotModels(models, { vramGB: mi.vramTotalGB || 0, ramGB: mi.ramAvailGB || 0, allowTiny }) }
@@ -316,7 +321,7 @@ function pickNode(project) {
   return p ? p.name : null
 }
 
-function emit(job, ev) { if (ev && ev.at == null) ev.at = Date.now(); job.events.push(ev); if (job.events.length > 2000) job.events.shift(); job.subs?.forEach(f => f(ev)); if (ev?.type === 'error') writeJobLog(job) }
+function emit(job, ev) { if (ev && typeof ev.text === 'string') ev = { ...ev, text: scrubSecrets(ev.text, [jobTokens.get(job.id)].filter(Boolean)) }; if (ev && ev.at == null) ev.at = Date.now(); job.events.push(ev); if (job.events.length > 2000) job.events.shift(); job.subs?.forEach(f => f(ev)); if (ev?.type === 'error') writeJobLog(job) }
 function markEnded(job) { if (job && !job.ended) job.ended = Date.now() }
 function jobLogFile(job) {
   return path.join(projectDir(job.project), '.aime', jobLogName(job.id))
@@ -890,6 +895,14 @@ async function startJob({ project: name, task, model, runOn, repo, exclude = [],
             }
             job.verified = true
             job.doneSteps = [...new Set([...(job.doneSteps || []), job._noNetWarned ? 'Checked: no stubs found; live data not verified (no network in check)' : 'Verified: program ran and output checked'])]
+          }
+          // 3.3.0 Control 5 (Evidence-Gated Completion): record auditable evidence and block if unresolved actions remain
+          const unresolved = actionJournal.unresolvedForJob(job.id)
+          const evChanged = expectsWrittenFile(task) ? [...new Set([...realFileChanges(job).map(([f]) => f), ...changedFiles(dir, diskBefore)])] : []
+          job.evidence = evaluateCompletionEvidence({ dir, task, files: evChanged, testRuns: job.testRuns || [], requestedTestNames: asked, expectsWrite: expectsWrittenFile(task), unresolvedActions: unresolved })
+          if (!job.evidence.passed && unresolved.length > 0) {
+            failJob(job, job.evidence.summary)
+            return
           }
           const complete = isComplete(out.final) || !out.toolCalls
           job.actualModel = { provider: m.provider, model: m.model }
@@ -1627,7 +1640,8 @@ async function handle(req, res, surface) {
     if (p === '/api/maps/places' && req.method === 'GET') { const SAVE6 = savedPaths ? path.dirname(savedPaths.projects) : ''; const dir = SAVE6 ? path.join(SAVE6, 'Addons', 'places') : ''; if (!dir || !ADD.installed(dir.replace(/\/places$/, ''), 'places')) return send(res, 200, { error: 'Download the "Town search list" add-on first (Hardware tab > Extras).', results: [] }); return send(res, 200, { results: F6.searchPlaces(F6.placesText(dir), url.searchParams.get('q') || '') }) }
     if (p === '/api/maps/gps' && req.method === 'GET') return send(res, 200, await F6.gpsRead({ hostRun: A28.hostRun }))
     if (p === '/api/team/edits' && req.method === 'GET') return send(res, 200, { edits: editStore.list().slice(-40).reverse() })
-    if (p === '/api/team/edits' && req.method === 'POST') { const b = await body(req); try { const id = String(b.id || ''); const r = b.action === 'approve' ? editStore.approve(id) : b.action === 'reject' ? editStore.reject(id) : b.action === 'undo' ? editStore.undo(id) : null; return r ? send(res, 200, r) : send(res, 400, { error: 'action must be approve, reject or undo' }) } catch (e) { return send(res, 409, { error: String(e.message || e) }) } }
+    if (p === '/api/team/edits' && req.method === 'POST') { const b = await body(req); try { const id = String(b.id || ''); const r = b.action === 'approve' ? editStore.approve(id, { callDigest: b.callDigest, approvalToken: b.approvalToken }) : b.action === 'reject' ? editStore.reject(id) : b.action === 'undo' ? editStore.undo(id) : null; return r ? send(res, 200, r) : send(res, 400, { error: 'action must be approve, reject or undo' }) } catch (e) { return send(res, 409, { error: String(e.message || e) }) } }
+    if (p === '/api/security/controls' && req.method === 'GET') { return send(res, 200, { version: APP_VERSION, controls: { separationOfAuthority: true, observationBoundActions: true, reconciliationInsteadOfReplay: true, exactCallApprovals: true, evidenceGatedCompletion: true }, activeApprovals: approvalGate.activeCount(), uncertainActions: actionJournal.uncertainEntries() }) }
     if (p === '/api/team/shared' && req.method === 'GET') return send(res, 200, { tasks: teamLog.list(), peers: peers.list().map(x => x.name) })
     if (p === '/api/security/schedule' && req.method === 'GET') return send(res, 200, secSched.public())
     if (p === '/api/security/schedule' && req.method === 'POST') { const b = await body(req); if (b.runNow === true) { const r = await secSched.tick(true); return send(res, 200, r || secSched.public()) } return send(res, 200, secSched.set(b)) }

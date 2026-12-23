@@ -256,8 +256,10 @@ class EnginePanel(QGroupBox):
         self.http, self.bg = http, bg
         v = QVBoxLayout(self); row = QHBoxLayout()
         self.model = QComboBox(); self.model.setEditable(True); self.model.setMinimumWidth(240)
+        self.model.setInsertPolicy(QComboBox.InsertPolicy.NoInsert); self.model.setMaxVisibleItems(15)
+        self.model_btn = QPushButton('▾'); self.model_btn.setToolTip('Show available models'); self.model_btn.setFixedWidth(30); self.model_btn.clicked.connect(self.model.showPopup)
         st = QPushButton('Start'); sp = QPushButton('Stop'); sv = QPushButton('Save cache'); rs = QPushButton('Restore cache')
-        for w in (self.model, st, sp, sv, rs): row.addWidget(w)
+        for w in (self.model, self.model_btn, st, sp, sv, rs): row.addWidget(w)
         row.addStretch(1); v.addLayout(row)
         self.state = QLabel('Engine status loads when the service is up.'); self.state.setWordWrap(True); v.addWidget(self.state)
         hf = QHBoxLayout(); self.hf_repo = QLineEdit(); self.hf_repo.setPlaceholderText('Hugging Face repo, e.g. unsloth/Qwen4-35B-A3B-GGUF'); self.hf_file = QLineEdit(); self.hf_file.setPlaceholderText('file.gguf')

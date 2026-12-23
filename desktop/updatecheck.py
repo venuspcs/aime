@@ -399,10 +399,15 @@ def command_is_user_level(argv):
     return argv[:1] == ['flatpak'] and '--user' in lowered and 'root' not in text.lower()
 
 
+try:
+    from tlsguard import safe_urlopen as _safe_urlopen
+except ImportError:
+    from desktop.tlsguard import safe_urlopen as _safe_urlopen
+
 def download_to(url, dest, timeout=120):
     try:
         req = urllib.request.Request(url, headers={'user-agent': 'AIME-update'})
-        with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, 'wb') as out:
+        with _safe_urlopen(req, timeout=timeout) as resp, open(dest, 'wb') as out:
             shutil.copyfileobj(resp, out)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise Offline(str(exc)) from exc
@@ -497,7 +502,7 @@ RETRY_DELAYS = (1.0, 3.0)   # 2.0: three tries with backoff, then the offline me
 def fetch_bytes(url, timeout=20, sleep=None, opener=None):
     import time
     sleep = sleep or time.sleep
-    opener = opener or urllib.request.urlopen
+    opener = opener or _safe_urlopen
     last = None
     for attempt in range(len(RETRY_DELAYS) + 1):
         try:
