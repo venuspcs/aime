@@ -106,7 +106,10 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
 
 Checksums:
 
-The SHA-256 checksums of these files are in `SHA256SUMS` and `SHA256SUMS.txt` on the [AIME 3.3.0 release](https://github.com/venuspcs/aime/releases/tag/v3.3.0), signed with `SHA256SUMS.sig`.
+```
+f3732920b61c1fb38848db2a7ddb7592f50efc07db357e9fc81f33d69aacec60  AIME-3.3.0-x86_64.flatpak
+3d08a939754eb9aac544df60e0e89f2638be65c68ffdad65597c97f3183b435c  AIME-3.3.0-aarch64.flatpak
+```
 
 Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.0.2 on, use **About > Check for updates**; on 3.0.0 or older, install 3.0.2 once with the steps above. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
 
@@ -131,7 +134,10 @@ AIME 3.3.0 is a native Windows desktop app: the same PyQt6 window as on Linux, w
 
 Checksums:
 
-The SHA-256 checksums of these files are in `SHA256SUMS` and `SHA256SUMS.txt` on the [AIME 3.3.0 release](https://github.com/venuspcs/aime/releases/tag/v3.3.0), signed with `SHA256SUMS.sig`.
+```
+bd3f1140da637bae92420ca65fc2c8023ef2078644c833cf409482bdd4b5eb3b  AIME-3.3.0-win-x64.msi
+e337c470e08e7c1e14fc3a00ffa9c69655e915549cd0a38293b8c383cf3041db  AIME-3.3.0-win-x64.zip
+```
 
 Good to know on Windows:
 
