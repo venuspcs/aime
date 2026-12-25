@@ -192,6 +192,10 @@ def apply_responsive(main):
         main.c_newproj.setVisible(wdt >= 760)
     if hasattr(main, 'chat_title'):
         main.chat_title.setVisible(wdt >= 560)
+    for name in ('l_proj', 'l_model'):
+        lab = getattr(main, name, None)
+        if lab is not None:
+            lab.setVisible(wdt >= 620)
     main.b_rebuild.setVisible(True)
     if hasattr(main, 'c_clear'):
         main.c_clear.setVisible(wdt >= 360)

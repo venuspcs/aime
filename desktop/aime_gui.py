@@ -555,6 +555,10 @@ class Main(QMainWindow):
         rail = getattr(self, 'info_rail', None)
         import chatdesign; chatdesign.apply_responsive(self)
         try:
+            import pagepolish; QTimer.singleShot(0, lambda: pagepolish.fit_narrow(self)); QTimer.singleShot(0, lambda: __import__('pagepolish').stack_narrow(self)); QTimer.singleShot(90, lambda: __import__('pagepolish').titles_narrow(self)); QTimer.singleShot(90, lambda: __import__('pagepolish').forms_narrow(self)); QTimer.singleShot(100, lambda: __import__('pagepolish').margins_narrow(self)); QTimer.singleShot(110, lambda: __import__('pagepolish').status_narrow(self))
+        except Exception:
+            pass
+        try:
             vw = self.view.viewport().width()
             if getattr(self, '_measure_vw', None) != vw and getattr(self, 'turns', None):
                 self._measure_vw = vw
@@ -599,7 +603,7 @@ class Main(QMainWindow):
         QTimer.singleShot(delay, lambda: self.run_script(rest))
 
     def goto(self, key):
-        QTimer.singleShot(0, lambda: __import__('chatdesign').apply_responsive(self))
+        QTimer.singleShot(0, lambda: __import__('chatdesign').apply_responsive(self)); QTimer.singleShot(50, lambda: __import__('pagepolish').fit_narrow(self)); QTimer.singleShot(80, lambda: __import__('pagepolish').stack_narrow(self)); QTimer.singleShot(90, lambda: __import__('pagepolish').titles_narrow(self)); QTimer.singleShot(90, lambda: __import__('pagepolish').forms_narrow(self)); QTimer.singleShot(100, lambda: __import__('pagepolish').margins_narrow(self)); QTimer.singleShot(110, lambda: __import__('pagepolish').status_narrow(self))
         if self.jv and self.jv.shell: self.jv.shell.select(key)
         elif key in PAGE_KEYS: self.tabs.setCurrentIndex(PAGE_KEYS.index(key))
 
@@ -638,8 +642,8 @@ class Main(QMainWindow):
     # ---- chat
     def build_chat(self):
         w = QWidget(); v = QVBoxLayout(w); top = QHBoxLayout()
-        top.addWidget(QLabel('Project')); self.c_proj = QComboBox(); self.c_proj.setMinimumWidth(160); top.addWidget(self.c_proj)
-        top.addWidget(QLabel('Model')); self.c_model = QComboBox(); self.c_model.setMinimumWidth(280); top.addWidget(self.c_model)
+        self.l_proj = QLabel('Project'); top.addWidget(self.l_proj); self.c_proj = QComboBox(); self.c_proj.setMinimumWidth(160); top.addWidget(self.c_proj)
+        self.l_model = QLabel('Model'); top.addWidget(self.l_model); self.c_model = QComboBox(); self.c_model.setMinimumWidth(280); top.addWidget(self.c_model)
         self.c_newproj = QPushButton('New project…'); top.addWidget(self.c_newproj); top.addStretch(1)
         self.c_newchat = QPushButton('New chat'); self.c_newchat.setToolTip('Start a new conversation. The last one stays saved.'); top.addWidget(self.c_newchat)
         self.c_clear = QPushButton('Clear'); self.c_clear.setToolTip('Clear the screen. This conversation continues.'); top.addWidget(self.c_clear); v.addLayout(top)

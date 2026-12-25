@@ -49,7 +49,7 @@ def measure_html(markdown_text, font, viewport_width):
             mono = QFontMetrics(font)
             longest = max([mono.horizontalAdvance(line) for line in (text.split('\n') or [''])] + [0])
             if viewport_width and viewport_width < 700:
-                soft = _html.escape(text).replace(' ', '&nbsp;<wbr>').replace('.', '.<wbr>').replace(',', ',<wbr>').replace('(', '(<wbr>').replace('_', '_<wbr>')
+                soft = _html.escape(text).replace(' ', '&nbsp;<wbr>').replace('.', '.<wbr>').replace(',', ',<wbr>').replace('(', '(<wbr>')
                 out.append('<table width="%d" cellspacing="0" cellpadding="4" align="left"><tr><td><span style="font-family:monospace;">%s</span></td></tr></table>' % (max(120, viewport_width - 28), soft))
             else:
                 out.append('<pre style="margin:2px 0;">' + inner + '</pre>')
@@ -99,7 +99,7 @@ def _inline_html(block, code_bg, text_color):
     return ''.join(parts) if parts else _html.escape(block.text())
 
 
-def _code_line(line, wrap):
+def _code_line(line, wrap, cols=22):
     """One code line with its leading whitespace kept. Qt turns no-break spaces back into plain spaces in text and on copy."""
     if line == '':
         return ''
@@ -110,7 +110,13 @@ def _code_line(line, wrap):
     core = rest[:len(rest) - tail] if tail else rest
     body = _html.escape(core)
     if wrap:
-        body = body.replace(' ', '&nbsp;<wbr>').replace('.', '.<wbr>').replace(',', ',<wbr>').replace('(', '(<wbr>').replace('_', '_<wbr>')
+        import re as _re
+        def _soft(m):
+            tok = m.group(0)
+            step = max(6, cols)
+            return '<wbr>'.join(tok[i:i + step] for i in range(0, len(tok), step))
+        body = _re.sub(r'[^\s<>&;]{%d,}' % (cols + 1), _soft, body)
+        body = body.replace('  ', '&nbsp; ').replace('.', '.<wbr>').replace(',', ',<wbr>').replace('(', '(<wbr>')
     else:
         while '  ' in body:
             body = body.replace('  ', '&nbsp; ')
@@ -135,12 +141,13 @@ def _blocks_html(markdown_text, font, viewport_width, code_bg, code_border, head
             return
         while code_lines and code_lines[-1] == '':
             code_lines.pop()
-        body = [_code_line(line, wrap) for line in code_lines]
+        cols = max(12, int((max(160, viewport_width - 56) - 40) / max(6, QFontMetrics(font).horizontalAdvance('0'))))
+        body = [_code_line(line, wrap, cols) for line in code_lines]
         panel_w = max(160, viewport_width - 56) if viewport_width < 900 else min(max(420, viewport_width - 80), 980)
         out.append(
-            '<table width="%d" cellspacing="0" cellpadding="0" align="left" style="margin-top:6px; margin-bottom:6px;">'
+            ('<table width="%d" cellspacing="0" cellpadding="0" align="left" style="margin-top:6px; margin-bottom:6px;">'
             '<tr><td bgcolor="%s" style="padding:6px 12px;"><span style="color:%s; font-size:12px;">Code</span></td></tr>'
-            '<tr><td bgcolor="%s" style="padding:8px 12px;"><pre style="margin:0; font-family:monospace;">%s</pre></td></tr></table>'
+            '<tr><td bgcolor="%s" style="padding:8px 12px;">' + ('<p style="margin:0; font-family:monospace;">%s</p>' if wrap else '<pre style="margin:0; font-family:monospace;">%s</pre>') + '</td></tr></table>')
             % (panel_w, head_bg, muted, code_bg, '<br>'.join(body))
         )
         code_lines.clear()

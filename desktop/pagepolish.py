@@ -236,3 +236,233 @@ def fix_wrapped_heights(root):
                 h = lab.heightForWidth(lab.width())
                 if h > 0:
                     lab.setMaximumHeight(h)
+
+
+def _wrap_words(text, fm, avail):
+    words = text.split(' ')
+    lines, cur = [], ''
+    for word in words:
+        trial = word if not cur else cur + ' ' + word
+        if cur and fm.horizontalAdvance(trial) > avail:
+            lines.append(cur); cur = word
+        else:
+            cur = trial
+    if cur:
+        lines.append(cur)
+    return '\n'.join(lines)
+
+
+def fit_narrow(main):
+    """3.4.0: on narrow windows, long checkbox, button and label texts wrap onto more lines instead of forcing sideways scrolling."""
+    from PyQt6.QtWidgets import QCheckBox, QPushButton, QLabel, QRadioButton, QToolButton, QScrollArea
+    from PyQt6.QtGui import QFontMetrics
+    narrow = main.width() < 900
+    widgets = list(main.findChildren(QCheckBox)) + list(main.findChildren(QPushButton)) + list(main.findChildren(QRadioButton))
+    for wdg in widgets:
+        if isinstance(wdg, QToolButton):
+            continue
+        orig = wdg.property('aimeText34')
+        if orig is None:
+            orig = wdg.text()
+            if not orig or '\n' in orig:
+                continue
+            wdg.setProperty('aimeText34', orig)
+        if not narrow:
+            if wdg.text() != orig:
+                wdg.setText(orig)
+            continue
+        fm = QFontMetrics(wdg.font())
+        extra = 44 if isinstance(wdg, (QCheckBox, QRadioButton)) else 40
+        avail = max(80, main.width() - 120 - extra)
+        new = _wrap_words(orig.replace('&', '&') if isinstance(wdg, QPushButton) else orig, fm, avail) if fm.horizontalAdvance(orig) > avail else orig
+        if wdg.text() != new:
+            wdg.setText(new)
+    for lab in main.findChildren(QLabel):
+        orig = lab.property('aimeText34')
+        if orig is None:
+            if lab.wordWrap() or not lab.text() or '\n' in lab.text() or lab.text().startswith('<'):
+                continue
+            orig = lab.text()
+            lab.setProperty('aimeText34', orig)
+        if not narrow:
+            if lab.text() != orig:
+                lab.setText(orig)
+            continue
+        fm = QFontMetrics(lab.font())
+        avail = max(80, main.width() - 64)
+        new = _wrap_words(orig, fm, avail) if fm.horizontalAdvance(orig) > avail else orig
+        if lab.text() != new:
+            lab.setText(new)
+
+
+def stack_narrow(main):
+    """3.4.0: rows of controls that cannot fit a narrow window stack vertically, and go back to a row on wide windows."""
+    from PyQt6.QtWidgets import QWidget, QHBoxLayout, QBoxLayout, QLabel
+    narrow = main.width() < 900
+    limit = max(160, main.width() - 80)
+    layouts = []
+    def collect(lay):
+        for i in range(lay.count()):
+            sub = lay.itemAt(i).layout()
+            if sub is not None:
+                layouts.append(sub); collect(sub)
+            kid = lay.itemAt(i).widget()
+            if kid is not None and kid.layout() is not None and kid.layout() not in layouts:
+                layouts.append(kid.layout()); collect(kid.layout())
+    for holder in [main] + main.findChildren(QWidget):
+        if holder.layout() is not None and holder.layout() not in layouts:
+            layouts.append(holder.layout()); collect(holder.layout())
+    for lay in layouts:
+        if not isinstance(lay, QBoxLayout):
+            continue
+        orig = lay.property('aimeDir34')
+        if orig is None:
+            lay.setProperty('aimeDir34', int(lay.direction().value))
+            orig = int(lay.direction().value)
+        if not narrow:
+            if int(lay.direction().value) != orig:
+                lay.setDirection(QBoxLayout.Direction(orig))
+            continue
+        if lay.minimumSize().width() > limit and lay.count() > 1:
+            lay.setDirection(QBoxLayout.Direction.TopToBottom)
+    for lab in main.findChildren(QLabel):
+        if lab.property('aimeWrap34') is None and not lab.wordWrap() and lab.text() and not lab.text().startswith('<'):
+            from PyQt6.QtGui import QFontMetrics
+            if QFontMetrics(lab.font()).horizontalAdvance(lab.text()) > 260:
+                lab.setProperty('aimeWrap34', True)
+                lab.setWordWrap(True)
+
+
+def titles_narrow(main):
+    """3.4.0: long group titles wrap on narrow windows so the page does not scroll sideways."""
+    from PyQt6.QtWidgets import QGroupBox
+    from PyQt6.QtGui import QFontMetrics
+    narrow = main.width() < 900
+    avail = max(110, main.width() - 110)
+    for g in main.findChildren(QGroupBox):
+        orig = g.property('aimeTitle34')
+        if orig is None:
+            orig = g.title()
+            if not orig:
+                continue
+            g.setProperty('aimeTitle34', orig)
+        if not narrow:
+            if g.title() != orig:
+                g.setTitle(orig)
+            continue
+        fm = QFontMetrics(g.font())
+        g.setTitle(orig)
+        if g.minimumSizeHint().width() <= avail:
+            continue
+        budget = max(1, fm.horizontalAdvance(orig.replace('&', '')))
+        new = orig
+        best = g.minimumSizeHint().width()
+        for _ in range(40):
+            budget = int(budget * 0.9)
+            if budget < 20:
+                break
+            cand = _wrap_words(orig, fm, budget)
+            g.setTitle(cand)
+            now = g.minimumSizeHint().width()
+            if now < best:
+                best = now; new = cand
+            elif now > best:
+                break
+            if now <= avail:
+                new = cand
+                break
+            if '\n' not in cand and len(cand.split()) <= 1:
+                break
+        if g.title() != new:
+            g.setTitle(new)
+        if g.minimumSizeHint().width() > avail:
+            short = orig.split(' (')[0].split(':')[0].strip()
+            if short and short != orig:
+                g.setTitle(short)
+                if not g.toolTip():
+                    g.setToolTip(orig)
+                g.setProperty('aimeShortTitle34', True)
+        elif g.property('aimeShortTitle34'):
+            g.setProperty('aimeShortTitle34', False)
+
+
+def forms_narrow(main):
+    from PyQt6.QtWidgets import QWidget, QFormLayout
+    narrow = main.width() < 700
+    forms = []
+    def collect_forms(lay):
+        if isinstance(lay, QFormLayout):
+            forms.append(lay)
+        for i in range(lay.count()):
+            sub = lay.itemAt(i).layout()
+            if sub is not None:
+                collect_forms(sub)
+    for holder in [main] + main.findChildren(QWidget):
+        if holder.layout() is not None:
+            collect_forms(holder.layout())
+    for lay in forms:
+        if isinstance(lay, QFormLayout):
+            if narrow:
+                if lay.property('aimeForm34') is None:
+                    lay.setProperty('aimeForm34', int(lay.rowWrapPolicy().value))
+                lay.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+            elif lay.property('aimeForm34') is not None:
+                lay.setRowWrapPolicy(QFormLayout.RowWrapPolicy(int(lay.property('aimeForm34'))))
+
+
+def margins_narrow(main):
+    """3.4.0: narrow windows use smaller page margins so content keeps the width."""
+    shell = main.jv.shell if (getattr(main, 'jv', None) and main.jv.shell) else None
+    if shell is None:
+        return
+    m = 8 if main.width() < 600 else (16 if main.width() < 900 else 24)
+    for key in TITLES:
+        page = _page_widget(main, key)
+        if page is None:
+            continue
+        if hasattr(page, 'widget') and page.widget() is not None:
+            page = page.widget()
+        lay = _content_layout(page)
+        if lay is None:
+            continue
+        cur = lay.contentsMargins()
+        if cur.left() != m:
+            lay.setContentsMargins(m, 16 if m < 24 else 20, m, 16 if m < 24 else 20)
+
+
+def status_narrow(main):
+    """3.4.0: on narrow windows the status text stays left of the Why it's free button instead of running under it."""
+    sb = main.statusBar()
+    lab = getattr(main, '_status34', None)
+    if lab is None:
+        from PyQt6.QtWidgets import QLabel
+        lab = QLabel('')
+        lab.setObjectName('statusNarrow')
+        sb.insertWidget(1, lab, 1)
+        main._status34 = lab
+        orig = sb.showMessage
+        def show(msg, timeout=0, _orig=orig, _lab=lab, _main=main):
+            _lab.setProperty('full', msg)
+            _lab.setText(msg)
+            _lab.setToolTip(msg)
+            if _main.width() >= 700:
+                _orig(msg, timeout)
+            else:
+                _orig('', timeout)
+        sb.showMessage = show
+    narrow = main.width() < 700
+    lab.setVisible(narrow)
+    if narrow:
+        from PyQt6.QtGui import QFontMetrics
+        full = lab.property('full') or sb.currentMessage() or lab.text()
+        if full:
+            lab.setProperty('full', full)
+        lab.setMaximumWidth(max(60, main.width() - 190))
+        fm = QFontMetrics(lab.font())
+        lab.setText(fm.elidedText(full or '', __import__('PyQt6.QtCore', fromlist=['Qt']).Qt.TextElideMode.ElideRight, lab.maximumWidth()))
+        if sb.currentMessage():
+            sb.clearMessage()
+    else:
+        full = lab.property('full')
+        if full and not sb.currentMessage():
+            sb.showMessage(full)
