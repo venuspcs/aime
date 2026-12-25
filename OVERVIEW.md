@@ -2,7 +2,7 @@
 
 AIME (say "Amy") is the offline AI super-agent: free, offline AI for your own computer. She chats, writes and runs code, searches your offline library, shows offline maps, makes images, and links your computers so they share models and jobs. She uses local models, needs no account, and keeps your data on your machines.
 
-- **Current version:** AIME 3.3.0 (December 23, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi), and a native desktop app for Windows x64.
+- **Current version:** AIME 3.4.0 (December 25, 2026), a Flatpak for Linux on x86_64 and ARM64 (including Raspberry Pi), and a native desktop app for Windows x64.
 - **What she can do and how to install:** [README.md](README.md)
 - **What changed in each version:** [CHANGELOG.md](CHANGELOG.md)
 - **What comes next, including Windows on ARM64 and AIME 4.0:** [ROADMAP.md](ROADMAP.md)

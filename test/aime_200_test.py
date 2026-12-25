@@ -58,7 +58,7 @@ try:
 except ImportError as e:
     print('SKIP theme checks (no PyQt6 here):', e); theme = None
 if theme:
-    want = ['Cyberdeck Amber', 'Night Ops', 'Navy', 'Terminal Green', 'Daylight', 'High Contrast', 'Red Light', 'Camo']
+    want = ['Cyberdeck Amber', 'Night Ops', 'Navy', 'Terminal Green', 'Daylight', 'High Contrast', 'Red Light', 'Camo', 'AIME Dark', 'AIME Light']
     assert list(theme.PRESETS) == want
     for name in want:
         spec = theme.theme_spec({'themeName': name}); assert spec is theme.PRESETS[name]

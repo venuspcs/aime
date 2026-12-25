@@ -3,7 +3,7 @@
      Installs to %LOCALAPPDATA%\AIME with Start Menu and Desktop shortcuts and an Installed Apps entry.
      Build (Linux, msitools):  wixl -a x64 -D SourceDir=<unzipped AIME-3.1.0-win-x64 folder> windows/aime.wxs app-files.wxs -o AIME-3.1.0-win-x64.msi -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="AIME" Language="1033" Version="3.3.0" Manufacturer="VenusPCs (Veteran Prepper)" UpgradeCode="6F0C8E2A-3B1D-4C59-9A77-2E5B1A9D4C31">
+  <Product Id="*" Name="AIME" Language="1033" Version="3.4.0" Manufacturer="VenusPCs (Veteran Prepper)" UpgradeCode="6F0C8E2A-3B1D-4C59-9A77-2E5B1A9D4C31">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Description="AIME, the offline AI super-agent" Comments="Per-user install, no administrator rights needed" />
     <!-- Any installed AIME (older, the same version or newer) is removed before this one is installed, so updates,
          rebuilt same-version packages and rollbacks to previous.msi all leave exactly one AIME. -->

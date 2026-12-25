@@ -38,7 +38,7 @@ def app_version():
                 return v
         except (OSError, ValueError, AttributeError):
             pass
-    return '3.3.0'
+    return '3.4.0'
 
 
 APP_VERSION = app_version()
@@ -533,17 +533,30 @@ class Main(QMainWindow):
         self.build_tray()
         self._show_port_warning()
         first_run = not bool(self.state.get('seenAbout'))
-        start_page = 'about' if first_run else 'chat'   # 3.2.0: About/Donate on first run only; Home on subsequent runs
+        start_page = 'about' if first_run else 'chat'   # 3.2.0: About on first run only; Home on subsequent runs
         t0 = PAGE_KEYS.index(start_page)
         self.tabs.setCurrentIndex(min(t0, self.tabs.count() - 1)); self.tabs.currentChanged.connect(lambda i: self.save())
         if first_run: self.state['seenAbout'] = True; self.save()
         try: jarvis_on = jarvis_default_on(read_cfg())
         except Exception: jarvis_on = True
         if jarvis_on: self.set_jarvis(True, persist=False, goto=start_page)
+        import chatdesign; chatdesign.install_rail(self)
         self.render()
         self.timer = QTimer(self); self.timer.timeout.connect(self.poll); self.timer.start(2000); QTimer.singleShot(100, self.poll)
         QTimer.singleShot(600, self.maybe_offer_setup)  # status hint only; it does not open a dialog or a password prompt
         if os.environ.get('AIME_GUI_SCRIPT') and dev_tree(): QTimer.singleShot(2500, lambda: self.run_script(json.loads(os.environ['AIME_GUI_SCRIPT'])))   # test hook: drive the UI
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        rail = getattr(self, 'info_rail', None)
+        import chatdesign; chatdesign.apply_responsive(self)
+        try:
+            vw = self.view.viewport().width()
+            if getattr(self, '_measure_vw', None) != vw and getattr(self, 'turns', None):
+                self._measure_vw = vw
+                QTimer.singleShot(0, self.render)
+        except Exception:
+            pass
 
     def ask_focus(self):
         '''2.8.4: Ask AIME launcher: bring the window up on Home with the cursor in the question box.'''
@@ -582,6 +595,7 @@ class Main(QMainWindow):
         QTimer.singleShot(delay, lambda: self.run_script(rest))
 
     def goto(self, key):
+        QTimer.singleShot(0, lambda: __import__('chatdesign').apply_responsive(self))
         if self.jv and self.jv.shell: self.jv.shell.select(key)
         elif key in PAGE_KEYS: self.tabs.setCurrentIndex(PAGE_KEYS.index(key))
 
@@ -634,7 +648,7 @@ class Main(QMainWindow):
         self.zram_label = QLabel('No zram or swap is on. A large model is more likely to be killed.'); self.zram_label.setWordWrap(True)
         self.zram_btn = QPushButton('Compressed memory'); self.zram_btn.clicked.connect(self.open_zram)
         zb.addWidget(self.zram_label, 1); zb.addWidget(self.zram_btn); self.zram_bar.setVisible(False); v.addWidget(self.zram_bar)
-        self.view = QTextBrowser(); from linkguard import guard_browser; guard_browser(self.view, self); v.addWidget(self.view, 1)
+        self.view = QTextBrowser(); self.view.setLineWrapMode(QTextBrowser.LineWrapMode.WidgetWidth); from linkguard import guard_browser; guard_browser(self.view, self); v.addWidget(self.view, 1)
         self.planbar = QFrame(); self.planbar.setFrameShape(QFrame.Shape.StyledPanel); pb = QHBoxLayout(self.planbar); pb.setContentsMargins(8, 4, 8, 4)
         self.p_label = QLabel('No active job'); pb.addWidget(self.p_label, 1)
         self.b_go = QPushButton('▶ Go'); self.b_dl = QPushButton('⬇ Download'); self.p_which = QComboBox(); self.p_which.setAccessibleName('Suggested model')
@@ -645,7 +659,7 @@ class Main(QMainWindow):
         self.b_mem.clicked.connect(self.free_memory_clicked)
         for x in (self.b_go, self.b_dl, self.p_which, self.p_excl, self.b_ex, self.b_mem, self.b_status, self.b_stop): pb.addWidget(x)
         v.addWidget(self.planbar)
-        row = QHBoxLayout(); self.inp = QPlainTextEdit(); self.inp.setMaximumHeight(84); self.inp.setPlaceholderText('Ask something or describe a coding task…  (Ctrl+Enter to send)')
+        row = QHBoxLayout(); self.inp = QPlainTextEdit(); self.inp.setMaximumHeight(84); self.inp.setMinimumWidth(80); self.inp.setPlaceholderText('Ask something or describe a coding task…  (Ctrl+Enter to send)')
         row.addWidget(self.inp, 1); self.b_send = QPushButton('Send'); self.b_send.setMinimumHeight(60); row.addWidget(self.b_send)
         self.b_rebuild = QPushButton('Rebuild from reference…'); self.b_rebuild.setMinimumHeight(60); self.b_rebuild.clicked.connect(self.rebuild_from_reference); row.addWidget(self.b_rebuild); v.addLayout(row)
         self.tabs.addTab(w, 'Chat')
@@ -660,6 +674,7 @@ class Main(QMainWindow):
         self.b_stop.clicked.connect(self.do_stop)
         self.c_newproj.clicked.connect(self.new_project)
         self.c_model.activated.connect(self.model_changed)
+        import chatdesign; chatdesign.apply_chat_design(self, w, v, row)
 
     def eventFilter(self, obj, ev):
         if obj is self.inp and ev.type() == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and ev.modifiers() & Qt.KeyboardModifier.ControlModifier:
@@ -822,7 +837,11 @@ class Main(QMainWindow):
                 return '**%s**  %s' % (who, format_local(turn['at']))
             return '**%s**' % who
         md = '\n\n---\n\n'.join(head(t) + '\n\n' + t['text'] for t in self.turns) or '_Ask a question or describe a coding task. AIME shows its model plan first, then runs the job with live progress._'
-        self.view.setMarkdown(md)
+        try:
+            import chatmeasure
+            self.view.setHtml(chatmeasure.measure_html(md, self.view.font(), self.view.viewport().width()))
+        except Exception:
+            self.view.setMarkdown(md)
         if at_end: bar.setValue(bar.maximum())
 
     def do_exclude(self):
@@ -1361,29 +1380,26 @@ class Main(QMainWindow):
         build = local_build()
         ver = QLabel('Version ' + APP_VERSION + (f'  ({build})' if build else ''))
         ver.setAlignment(Qt.AlignmentFlag.AlignCenter); ver.setWordWrap(True); v.addWidget(ver)
-        # 2.0.3: Donations, near the top and hard to miss. 2.5.0: bigger, and it flashes at launch.
-        don = QLabel('<div style="font-size:18pt"><b>❤ Keep AIME free: please donate ❤</b></div>'
-                     '<p>AIME is free and open source, built by one disabled Navy veteran with no company behind it. '
-                     'Every model test, bug fix and new feature costs real money in AI tools and test hardware. '
-                     'If AIME saves you time or money, please chip in. Even $3 keeps the next version coming.</p>')
-        don.setWordWrap(True); don.setTextFormat(Qt.TextFormat.RichText); don.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        don.setStyleSheet('QLabel { border: 3px solid #ffb000; border-radius: 10px; padding: 12px; }')
-        v.addWidget(don)
-        give = QPushButton('❤  Donate on GitHub Sponsors')
-        give.setMinimumHeight(48); give.setStyleSheet('QPushButton { font-size: 14pt; font-weight: bold; background: #ffb000; color: #111; border-radius: 8px; padding: 8px; }')
-        give.clicked.connect(lambda _=False: open_external('https://github.com/sponsors/venuspcs'))
-        v.addWidget(give)
-        # 2.5.0: the donation box flashes for the first 20 seconds of every launch (on purpose), and a Donate
-        # button stays in the status bar on every tab.
-        self._don_flash = 0
-        def flash():
-            self._don_flash += 1
-            col = '#ff3b3b' if self._don_flash % 2 else '#ffb000'
-            don.setStyleSheet('QLabel { border: 4px solid %s; border-radius: 10px; padding: 12px; }' % col)
-            if self._don_flash >= 28: self._don_timer.stop(); don.setStyleSheet('QLabel { border: 4px solid #ffb000; border-radius: 10px; padding: 12px; }')
-        self._don_timer = QTimer(w); self._don_timer.timeout.connect(flash); self._don_timer.start(700)
-        sb = QPushButton('❤ Donate'); sb.setStyleSheet('QPushButton { font-weight: bold; background: #ffb000; color: #111; border-radius: 6px; padding: 2px 10px; }')
-        sb.clicked.connect(lambda _=False: self.goto('about')); self.statusBar().addPermanentWidget(sb)
+        # 3.4.0: public builds carry one short sentence linking to the Why It's Free! page.
+        # The Microsoft Store build thanks the buyer instead and carries no contribution text.
+        import chatdesign
+        if chatdesign.is_store_build():
+            thanks = QLabel('<div style="font-size:15pt"><b>Thank you for your purchase!</b></div>'
+                            '<p>You&#39;re supporting a disabled Navy veteran&#39;s work. '
+                            'Find more apps, tools and guides at '
+                            '<a href="https://www.veteranprepper.org">veteranprepper.org</a>.</p>')
+            thanks.setWordWrap(True); thanks.setTextFormat(Qt.TextFormat.RichText); thanks.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            thanks.setOpenExternalLinks(False); thanks.linkActivated.connect(lambda url: open_external('https://www.veteranprepper.org'))
+            thanks.setMaximumWidth(720)
+            v.addWidget(thanks, 0, Qt.AlignmentFlag.AlignHCenter)
+        else:
+            why = QLabel('This is free for everyone, and you can read why here: <a href="https://www.veteranprepper.org/p/why-its-free.html">Why It&#39;s Free!</a>')
+            why.setWordWrap(True); why.setTextFormat(Qt.TextFormat.RichText); why.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            why.setOpenExternalLinks(False); why.linkActivated.connect(lambda url: open_external(chatdesign.WHY_FREE_URL))
+            why.setAccessibleName("This is free for everyone, and you can read why here: Why It's Free!")
+            v.addWidget(why)
+            sb = QPushButton("Why it's free"); sb.setAccessibleName("Why it's free"); sb.setToolTip("Why AIME is free")
+            sb.clicked.connect(lambda _=False: open_external(chatdesign.WHY_FREE_URL)); self.statusBar().addPermanentWidget(sb)
         lic = QLabel('License: GPL-3.0-or-later'); lic.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(lic)
         def button(text, url):
             b = QPushButton(text); b.clicked.connect(lambda _=False, u=url: open_external(u)); v.addWidget(b)
@@ -1970,7 +1986,7 @@ class Main(QMainWindow):
             if hasattr(self, 'tools_page'): self.tools_page.refresh()
         pn = [p['name'] for p in self.projects]
         if pn != getattr(self, '_pn', None):
-            self._pn = pn; cur = self.c_proj.currentText(); self.c_proj.blockSignals(True); self.c_proj.clear(); self.c_proj.addItems(pn); self.c_proj.setCurrentText(cur or 'scratch'); self.c_proj.blockSignals(False)
+            self._pn = pn; cur = self.c_proj.currentText(); self.c_proj.blockSignals(True); self.c_proj.clear(); self.c_proj.addItems(pn or ['scratch']); self.c_proj.setCurrentText(cur or 'scratch'); self.c_proj.blockSignals(False)
             self.pl.blockSignals(True); self.pl.clear(); self.pl.addItems(pn); self.pl.blockSignals(False)
             self.pj_run.clear(); self.pj_run.addItems(['auto', 'local'] + [p['name'] for p in st.get('peers', [])])
         active_now = [j for j in self.jobs if j['status'] in ('running', 'pending')]
@@ -2046,6 +2062,7 @@ class Main(QMainWindow):
             elif run: self.p_label.setText(f"▶ Job {run['id'][:8]} running on {run.get('node')} ({(run.get('model') or {}).get('model', '')})")
             else: self.p_label.setText('No active job')
         self.p_which.setVisible(bool(aw and self.p_which.count()))
+        import chatdesign; chatdesign.sync_job_controls(self)
         mcfg = {}
         try: mcfg = read_cfg().get('memoryFree') or {}
         except Exception: mcfg = {}

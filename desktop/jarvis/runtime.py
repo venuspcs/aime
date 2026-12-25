@@ -5,7 +5,7 @@ import os
 from PyQt6.QtCore import QObject, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QKeySequence, QShortcut
 import re
-from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QListWidget, QStackedWidget, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QStackedWidget, QVBoxLayout, QWidget
 from . import cfg, kwin, theme
 from .captions import CaptionOverlay
 from .icons import IconButton
@@ -21,33 +21,56 @@ SEP = '__divider__'
 
 class Shell(QWidget):
     def sizeHint(self): return QSize(1100, 740)            # fixed, sane window size no matter what the pages ask for
-    def minimumSizeHint(self): return QSize(820, 420)
+    def minimumSizeHint(self): return QSize(320, 420)   # 3.4.0: works down to 320 px (400% zoom)
 
     def __init__(self, rt, pages):
         super().__init__(); self.rt = rt; j = rt.j
         h = QHBoxLayout(self); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
-        side = QWidget(); side.setObjectName('side'); side.setFixedWidth(250); v = QVBoxLayout(side); v.setContentsMargins(14, 16, 14, 12); v.setSpacing(6)
-        self.orb = OrbWidget(j['orb']['size'], j['orb']['style'], j['a11y']['reducedMotion']); self.orb.setVisible(j['features']['orb']); v.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignHCenter)
-        t = QLabel('AIME'); t.setObjectName('h1'); t.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(t)
-        self.state = QLabel('IDLE'); self.state.setObjectName('state'); self.state.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(self.state)
-        self.mic_dot = QLabel('● MIC LIVE'); self.mic_dot.setAlignment(Qt.AlignmentFlag.AlignCenter); self.mic_dot.setStyleSheet('color: #ff5c6c; font-weight: 600;'); self.mic_dot.setVisible(False); self.mic_dot.setAccessibleName('Microphone is live'); v.addWidget(self.mic_dot)
-        self.eye_dot = QLabel('● LOOKING AT SCREEN'); self.eye_dot.setAlignment(Qt.AlignmentFlag.AlignCenter); self.eye_dot.setStyleSheet('color: #ff5c6c; font-weight: 600;'); self.eye_dot.setVisible(False); self.eye_dot.setAccessibleName('AIME is looking at the screen'); v.addWidget(self.eye_dot)
-        self.ctl_dot = QLabel('✋ CONTROL ENABLED'); self.ctl_dot.setAlignment(Qt.AlignmentFlag.AlignCenter); self.ctl_dot.setStyleSheet('color: #ffb000; font-weight: 600;'); self.ctl_dot.setVisible(bool(j['features']['control'])); self.ctl_dot.setAccessibleName('Mouse and keyboard control is enabled'); v.addWidget(self.ctl_dot)
-        self.nav = QListWidget(); self.nav.setObjectName('nav'); self.nav.setFocusPolicy(Qt.FocusPolicy.StrongFocus); self.nav.setAccessibleName('AIME pages'); v.addWidget(self.nav, 1)
-        row = QHBoxLayout(); row.setSpacing(6)
-        self.b_mic = IconButton('mic', 'Microphone (push-to-talk / listening)', self, True); self.b_spk = IconButton('speaker', 'Mute AIME\'s voice (captions turn on automatically)', self, True, 30)
-        self.b_stop = IconButton('stop', 'Stop talking now (Esc)', self)
-        self.b_mini = IconButton('mini', 'Show / hide the mini window (F6)', self); self.b_eye = IconButton('eye', 'Look at my screen (needs Screen vision on in Settings)', self); self.b_eye.setVisible(bool(j['features']['vision'])); self.b_spk.setChecked(bool(j['voice']['muted']))
+        side = QWidget(); side.setObjectName('side'); side.setFixedWidth(248); self.side = side
+        v = QVBoxLayout(side); v.setContentsMargins(12, 16, 12, 12); v.setSpacing(8)
+        # 3.4.0: brand row (small orb + name + state) instead of the large centered orb, which left an empty gap.
+        brand = QHBoxLayout(); brand.setSpacing(12); brand.setContentsMargins(8, 0, 8, 8)
+        self.orb = OrbWidget(40, j['orb']['style'], j['a11y']['reducedMotion']); self.orb.set_side(40); self.orb.setVisible(j['features']['orb'])
+        brand.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignVCenter)
+        bt = QVBoxLayout(); bt.setSpacing(0)
+        t = QLabel('AIME'); t.setObjectName('h1'); bt.addWidget(t)
+        self.state = QLabel('IDLE'); self.state.setObjectName('state'); bt.addWidget(self.state)
+        brand.addLayout(bt, 1); v.addLayout(brand)
+        self.mic_dot = QLabel('● MIC LIVE'); self.mic_dot.setStyleSheet('color: #ff5c6c; font-weight: 600;'); self.mic_dot.setVisible(False); self.mic_dot.setAccessibleName('Microphone is live'); v.addWidget(self.mic_dot)
+        self.eye_dot = QLabel('● LOOKING AT SCREEN'); self.eye_dot.setStyleSheet('color: #ff5c6c; font-weight: 600;'); self.eye_dot.setVisible(False); self.eye_dot.setAccessibleName('AIME is looking at the screen'); v.addWidget(self.eye_dot)
+        self.ctl_dot = QLabel('✋ CONTROL ENABLED'); self.ctl_dot.setStyleSheet('color: #ffb000; font-weight: 600;'); self.ctl_dot.setVisible(bool(j['features']['control'])); self.ctl_dot.setAccessibleName('Mouse and keyboard control is enabled'); v.addWidget(self.ctl_dot)
+        from PyQt6.QtWidgets import QPushButton
+        self.b_newchat = QPushButton('+  New chat'); self.b_newchat.setProperty('outline', 'true'); self.b_newchat.setMinimumHeight(44)
+        self.b_newchat.setToolTip('Start a new conversation. The last one stays saved.'); self.b_newchat.setAccessibleName('New chat')
+        self.b_newchat.clicked.connect(lambda: rt.main.new_chat()); v.addWidget(self.b_newchat)
+        self.nav = QListWidget(); self.nav.setObjectName('nav'); self.nav.setFocusPolicy(Qt.FocusPolicy.StrongFocus); self.nav.setAccessibleName('AIME pages')
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        v.addWidget(self.nav, 1)
+        row = QHBoxLayout(); row.setSpacing(8)
+        self.b_mic = IconButton('mic', 'Microphone (push-to-talk / listening)', self, True, 40); self.b_spk = IconButton('speaker', "Mute AIME's voice (captions turn on automatically)", self, True, 40)
+        self.b_stop = IconButton('stop', 'Stop talking now (Esc)', self, False, 40)
+        self.b_mini = IconButton('mini', 'Show / hide the mini window (F6)', self, False, 40); self.b_eye = IconButton('eye', 'Look at my screen (needs Screen vision on in Settings)', self, False, 40); self.b_eye.setVisible(bool(j['features']['vision'])); self.b_spk.setChecked(bool(j['voice']['muted']))
         for b in (self.b_mic, self.b_stop, self.b_spk, self.b_eye, self.b_mini): row.addWidget(b)
-        row.addStretch(1); v.addLayout(row); h.addWidget(side)
+        row.addStretch(1); v.addLayout(row)
+        ver = ''
+        try:
+            import json as _json
+            for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'package.json'), '/app/lib/aime/package.json'):
+                if os.path.isfile(cand):
+                    ver = str(_json.load(open(cand, encoding='utf-8')).get('version') or ''); break
+        except Exception:
+            ver = ''
+        self.ver = QLabel(('AIME ' + ver) if ver else 'AIME'); self.ver.setObjectName('dim'); self.ver.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(self.ver)
+        h.addWidget(side)
         self.stack = QStackedWidget(); h.addWidget(self.stack, 1)
         self.keys = []
         for k, label in ORDER:
             w = pages.get(k)
             if w is None: continue
-            self.keys.append(k); self.stack.addWidget(w); self.nav.addItem(label); self.nav.item(self.nav.count() - 1).setToolTip(f'{label.title()}  (Ctrl+{len([x for x in self.keys if x != SEP])})')
-            if k == 'chat' and len(self.keys) == 1:       # divider line under Home; it cannot be selected
-                self.keys.append(SEP); self.nav.addItem('────────'); self.nav.item(self.nav.count() - 1).setFlags(Qt.ItemFlag.NoItemFlags)
+            self.keys.append(k); self.stack.addWidget(w); self.nav.addItem('Home' if k == 'chat' else label.title())
+            self.nav.item(self.nav.count() - 1).setToolTip(f'{label.title()}  (Ctrl+{len(self.keys)})')
+            if k == 'chat' and len(self.keys) == 1:
+                lab = QListWidgetItem('PAGES'); lab.setFlags(Qt.ItemFlag.NoItemFlags); self.keys.append(SEP); self.nav.addItem(lab)
         self.nav.currentRowChanged.connect(lambda i: self.stack.setCurrentWidget(pages[self.keys[i]]) if i >= 0 and self.keys[i] != SEP else None)
         self.stack.currentChanged.connect(self._clip_pages)
         self.nav.setCurrentRow(0)
@@ -67,7 +90,7 @@ class Shell(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         if not hasattr(self, 'nav'): return
-        side = 72 if self.height() < 720 else self.rt.j['orb']['size']
+        side = 40
         if self.orb._side != side: self.orb.set_side(side)
         overflow = self.nav.verticalScrollBar().maximum() > 0
         self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn if overflow else Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -145,7 +168,7 @@ class Runtime(QObject):
         app = QApplication.instance()
         spec = theme.theme_spec(self.j)
         use = bool(self.j['features']['theme']) or spec is not None
-        app.setStyleSheet(theme.stylesheet(self.j['a11y']['highContrast'], spec) if use else '')
+        app.setStyleSheet(theme.stylesheet(self.j['a11y']['highContrast'], None if (self.j['a11y']['highContrast'] and isinstance(spec, dict) and spec.get('design')) else spec) if use else '')
         self.restyle_live(theme.active_colors(self.j))
 
     def restyle_live(self, c):

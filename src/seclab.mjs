@@ -1,3 +1,4 @@
+import { LAB_PREFIX_RE, stripLabPrefix } from './seclabtarget.mjs'
 // AIME 2.9.1: hidden Security Lab router. No UI, no menu - only a Home-chat message
 // whose text starts with the exact prefix below enters the mode. Sticky per thread
 // (the GUI sends full history) until the user exits. Normal chat is never touched:
@@ -5,7 +6,7 @@
 
 export const SECLAB_PREFIX = 'Security Lab'
 export const UNCENSORED_RE = /abliterat|uncensor|unalign|unfilter|dolphin|neuraldaredevil|daredevil|lexi|heretic|mag-?mell|wizard-?vicuna|nous-?hermes|hermes-?[0-9]|openhermes|nsfw|unhinged|wizardlm-uncensored|everythinglm/i
-const EXIT_RE = /^\s*(exit security lab|\/exit|exit seclab|security lab exit)\s*$/i
+const EXIT_RE = /^\s*(exit (security|secret) lab|\/exit|exit seclab|security lab exit|secret lab exit)\s*$/i
 
 function userTexts(messages) {
   return (Array.isArray(messages) ? messages : []).filter(m => m && m.role === 'user').map(m => String(m.content || ''))
@@ -18,13 +19,13 @@ export function seclabSession(messages) {
   if (!texts.length) return { active: false, isExit: false, instruction: '' }
   let active = false
   for (const t of texts) {
-    if (t.trimStart().startsWith(SECLAB_PREFIX)) active = true
+    if (LAB_PREFIX_RE.test(t)) active = true
     else if (EXIT_RE.test(t)) active = false
   }
   const last = texts[texts.length - 1]
   const isExit = EXIT_RE.test(last)
   let instruction = last
-  if (last.trimStart().startsWith(SECLAB_PREFIX)) instruction = last.trimStart().slice(SECLAB_PREFIX.length).trim()
+  if (LAB_PREFIX_RE.test(last)) instruction = stripLabPrefix(last)
   return { active: active && !isExit, isExit, instruction }
 }
 

@@ -27,6 +27,14 @@ PRESETS = {
     'Red Light':       _p('#000000', '#0a0000', '#140000', '#3d0000', '#ff4d4d', '#a33030', '#ff2a2a', '#a00000', warn='#ff6a00', bad='#ff0000'),
     'Camo':            _p('#1b1f14', '#252a1b', '#2e3422', '#4b5536', '#e3e0c8', '#a3a184', '#9fb35a', '#6f7f3a', warn='#d9a441', bad='#c0553a'),
 }
+# 3.4.0: the redesigned default look. 'Jarvis' stays the stored default name and follows the system light/dark setting.
+try:
+    import design34
+except ImportError:  # imported as desktop.jarvis.theme
+    from desktop import design34  # type: ignore
+PRESETS[design34.DARK_NAME] = {'colors': design34.legacy(design34.DARK), 'roles': dict(design34.DARK), 'design': True}
+PRESETS[design34.LIGHT_NAME] = {'colors': design34.legacy(design34.LIGHT), 'roles': dict(design34.LIGHT), 'design': True}
+
 
 
 def load_fonts():
@@ -92,6 +100,8 @@ def active_colors(j):
     spec = theme_spec(j)
     use = bool((j or {}).get('features', {}).get('theme', True)) or spec is not None
     high = bool(((j or {}).get('a11y') or {}).get('highContrast'))
+    if high and isinstance(spec, dict) and spec.get('design'):
+        return colors(True)   # 3.4.0: high contrast still replaces the redesigned default look
     return colors(high, spec) if use else colors(high)
 
 
@@ -121,8 +131,9 @@ def orb_palette(accent):
 def theme_spec(j):
     """The saved custom theme, or None when Jarvis (the built-in look) is selected."""
     name = str((j or {}).get('themeName') or 'Jarvis')
-    if name == 'Jarvis':
-        return None
+    if name == 'Jarvis' or not name:
+        tok = design34.tokens_for('Jarvis')
+        return {'colors': design34.legacy(tok), 'roles': tok, 'design': True}
     if name in PRESETS:
         return PRESETS[name]
     saved = ((j or {}).get('customThemes') or {}).get(name)
@@ -197,7 +208,7 @@ QAbstractSpinBox::down-arrow {{ image: url({arrows['down']}); width: 10px; heigh
     text_rule = ''
     if isinstance(custom, dict) and custom.get('textPx'):
         text_rule = f'font-size: {int(custom["textPx"])}px;'
-    return f"""
+    base_css = f"""
 * {{ font-family: {body}; {text_rule} }}
 QWidget {{ background: {c['bg']}; color: {c['text']}; selection-background-color: {c['accent']}; selection-color: {c['sel_fg']}; }}
 QMainWindow, QDialog {{ background: {c['bg']}; }}
@@ -247,3 +258,77 @@ QToolTip {{ background: {c['panel2']}; color: {c['text']}; border: 1px solid {c[
 QSplitter::handle {{ background: {c['line']}; }}
 QWidget#sectionGrip {{ background: {c['line']}; border-top: 1px solid {c['accent']}; }}
 """ + spin
+    if isinstance(custom, dict) and custom.get('design') and not high:
+        return base_css + design_css(custom['roles'], body) + spin
+    return base_css
+
+
+def design_css(t, body):
+    """3.4.0 redesigned look: sidebar navigation, outline and filled buttons, cards, 14 px panel text."""
+    return f'''
+QWidget {{ background: {t['bg']}; color: {t['text']}; font-size: 14px; }}
+QMainWindow, QDialog {{ background: {t['bg']}; }}
+QLabel {{ background: transparent; color: {t['text']}; }}
+QLabel#dim, QLabel[muted="true"] {{ color: {t['text_secondary']}; }}
+QWidget#side {{ background: {t['surface']}; border-right: 1px solid {t['border']}; }}
+QWidget#rail {{ background: {t['bg']}; border-left: 1px solid {t['border']}; }}
+QWidget#topbar {{ background: {t['bg']}; border-bottom: 1px solid {t['border']}; }}
+QLabel#h1 {{ font-family: {body}; font-size: 20px; font-weight: 700; color: {t['text']}; letter-spacing: 1px; }}
+QLabel#h2 {{ font-family: {body}; font-size: 20px; font-weight: 600; color: {t['text']}; letter-spacing: 0px; }}
+QLabel#state {{ font-family: {body}; font-size: 12px; font-weight: 600; color: {t['text_secondary']}; letter-spacing: 1px; }}
+QLabel#navLabel {{ font-size: 12px; font-weight: 600; color: {t['text_secondary']}; letter-spacing: 1px; padding: 8px 12px 4px 12px; }}
+QLabel#pageTitle {{ font-size: 20px; font-weight: 600; color: {t['text']}; }}
+QFrame#card {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 12px; }}
+QFrame#card QLabel {{ background: transparent; }}
+QLabel#cardTitle {{ font-size: 12px; font-weight: 600; color: {t['text_secondary']}; letter-spacing: 1px; }}
+QLabel#cardValue {{ font-size: 14px; color: {t['text']}; }}
+QLabel#cardKey {{ font-size: 14px; color: {t['text_secondary']}; }}
+QGroupBox {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 12px; margin-top: 16px; padding: 16px 12px 12px 12px; font-family: {body}; font-size: 14px; font-weight: 600; letter-spacing: 0px; color: {t['text']}; }}
+QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 6px; color: {t['text']}; background: {t['bg']}; }}
+QGroupBox QWidget {{ font-family: {body}; font-size: 14px; }}
+QPushButton, QToolButton {{ background: {t['surface_raised']}; color: {t['text']}; border: 1px solid {t['border_strong']}; border-radius: 8px; padding: 6px 16px; min-height: 28px; font-weight: 500; }}
+QPushButton:hover, QToolButton:hover {{ background: {t['surface_hover']}; border-color: {t['border_strong']}; }}
+QPushButton:pressed, QToolButton:pressed {{ background: {t['primary_soft']}; }}
+QPushButton:disabled, QToolButton:disabled {{ color: {t['text_disabled']}; border-color: {t['border']}; background: {t['surface']}; }}
+QPushButton:checked {{ background: {t['primary_soft']}; color: {t['primary']}; border-color: {t['primary']}; }}
+QPushButton[primary="true"] {{ background: {t['primary']}; color: {t['on_primary']}; border: 1px solid {t['primary']}; font-weight: 600; }}
+QPushButton[primary="true"]:hover {{ background: {t['primary_hover']}; border-color: {t['primary_hover']}; }}
+QPushButton[primary="true"]:disabled {{ background: {t['surface']}; color: {t['text_disabled']}; border-color: {t['border']}; }}
+QPushButton[outline="true"] {{ background: transparent; color: {t['primary']}; border: 1px solid {t['primary']}; font-weight: 600; }}
+QPushButton[outline="true"]:hover {{ background: {t['primary_soft']}; }}
+QPushButton[danger="true"] {{ background: transparent; color: {t['danger']}; border: 1px solid {t['danger_border']}; }}
+QPushButton[danger="true"]:disabled {{ color: {t['text_disabled']}; border-color: {t['border']}; background: transparent; }}
+QPushButton[quiet="true"] {{ background: transparent; border-color: transparent; color: {t['text_secondary']}; }}
+QLineEdit, QPlainTextEdit, QTextBrowser, QTextEdit, QListWidget, QTableWidget, QSpinBox, QDoubleSpinBox, QKeySequenceEdit, QComboBox {{
+  background: {t['surface']}; color: {t['text']}; border: 1px solid {t['border_strong']}; border-radius: 8px; padding: 6px 8px; selection-background-color: {t['primary']}; selection-color: {t['on_primary']}; }}
+QTextBrowser#chatView {{ background: {t['bg']}; border: none; padding: 8px; font-size: 16px; }}
+QPlainTextEdit#composer {{ background: {t['surface']}; border: 1px solid {t['border_strong']}; border-radius: 12px; padding: 10px 12px; font-size: 16px; }}
+QComboBox {{ min-height: 28px; }}
+QComboBox QAbstractItemView {{ background: {t['surface_raised']}; color: {t['text']}; border: 1px solid {t['border_strong']}; selection-background-color: {t['primary_soft']}; selection-color: {t['text']}; }}
+QComboBox::drop-down {{ border-left: 1px solid {t['border']}; }}
+QComboBox::down-arrow {{ border-top: 6px solid {t['text_secondary']}; }}
+QComboBox:disabled, QLineEdit:disabled {{ color: {t['text_disabled']}; border-color: {t['border']}; }}
+*:focus {{ border: 2px solid {t['focus']}; }}
+QPushButton:focus, QToolButton:focus {{ border: 2px solid {t['focus']}; }}
+QListWidget#nav {{ background: transparent; border: none; font-family: {body}; font-size: 14px; letter-spacing: 0px; outline: none; }}
+QListWidget#nav::item {{ padding: 8px 12px; border-left: 3px solid transparent; border-radius: 8px; color: {t['text']}; min-height: 24px; }}
+QListWidget#nav::item:hover {{ background: {t['surface_hover']}; color: {t['text']}; }}
+QListWidget#nav::item:selected {{ color: {t['primary']}; border-left: 3px solid {t['primary']}; background: {t['primary_soft']}; }}
+QListWidget#nav:focus {{ border: 1px solid {t['focus']}; }}
+QHeaderView::section {{ background: {t['surface_raised']}; color: {t['text_secondary']}; border: none; border-bottom: 1px solid {t['border_strong']}; padding: 6px; font-weight: 600; }}
+QTableWidget {{ gridline-color: {t['border']}; alternate-background-color: {t['surface_hover']}; }}
+QCheckBox::indicator {{ border: 1px solid {t['border_strong']}; background: {t['surface']}; }}
+QCheckBox::indicator:checked {{ background: {t['primary']}; border-color: {t['primary']}; }}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{ background: {t['border_strong']}; }}
+QStatusBar {{ background: {t['surface']}; color: {t['text_secondary']}; border-top: 1px solid {t['border']}; font-size: 12px; }}
+QStatusBar QLabel {{ color: {t['text_secondary']}; font-size: 12px; }}
+QMenu {{ background: {t['surface_raised']}; border: 1px solid {t['border_strong']}; }}
+QMenu::item:selected {{ background: {t['primary_soft']}; color: {t['text']}; }}
+QTextBrowser {{ }}
+a {{ color: {t['info']}; }}
+QToolTip {{ background: {t['surface_raised']}; color: {t['text']}; border: 1px solid {t['border_strong']}; padding: 4px 8px; }}
+QFrame#planbar {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 12px; }}
+QTabWidget::pane {{ border: 1px solid {t['border']}; }}
+QTabBar::tab {{ background: {t['surface']}; color: {t['text']}; padding: 8px 12px; border: 1px solid {t['border']}; }}
+QTabBar::tab:selected {{ background: {t['primary_soft']}; color: {t['primary']}; }}
+'''

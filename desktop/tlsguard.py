@@ -1,9 +1,23 @@
 """3.3.0 TLS hardening: block HTTPS -> HTTP downgrade redirects and non-HTTP(S) schemes in urllib."""
+import os
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
 
 _LOOPBACK_HOSTS = {'127.0.0.1', 'localhost', '::1'}
+
+
+def _build_ssl_context():
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ca_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cacert.pem')
+    if os.path.isfile(ca_file):
+        try:
+            ctx.load_verify_locations(cafile=ca_file)
+        except OSError:
+            pass
+    return ctx
 
 
 class NoDowngradeRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -20,7 +34,10 @@ class NoDowngradeRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_SAFE_OPENER = urllib.request.build_opener(NoDowngradeRedirectHandler())
+_SAFE_OPENER = urllib.request.build_opener(
+    NoDowngradeRedirectHandler(),
+    urllib.request.HTTPSHandler(context=_build_ssl_context()),
+)
 
 
 def validate_url(url, require_https=False):

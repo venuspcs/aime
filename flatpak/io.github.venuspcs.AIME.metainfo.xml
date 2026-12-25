@@ -9,6 +9,11 @@
   <launchable type="desktop-id">io.github.venuspcs.AIME.desktop</launchable>
   <url type="homepage">https://github.com/venuspcs/aime</url>
   <releases>
+    <release version="3.4.0" date="2026-12-25">
+      <description>
+        <p>AIME 3.4.0: a redesigned window with a sidebar, a light theme and a dark theme, clearer buttons, and readable text in both themes.</p>
+      </description>
+    </release>
     <release version="3.3.0" date="2026-12-23">
       <description>
         <p>Adds NVIDIA-inspired five-control agent security architecture: Separation of Authority (automatic secret redaction and strict agent environment isolation), Observation-Bound Actions (screen and file-state preflight TOCTOU checks), Reconciliation Instead of Replay (write-ahead action journal), Exact-Call Single-Use Approvals (HMAC-signed call digests), and Evidence-Gated Completion, plus HTTPS-to-HTTP redirect downgrade protection and first-run About tab persistence fix.</p>

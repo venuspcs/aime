@@ -4,6 +4,18 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.4.0 (2026-12-25)
+
+- **Redesigned window:** a sidebar with Home and every page, a right info panel on Home with this computer, the project, installed models and memory notes, and cards with clear spacing.
+- **Light and dark themes:** both use the same color roles. The default follows the system setting, and Settings adds AIME Dark and AIME Light. The other themes stay.
+- **One main button per view:** Send is the filled button on Home, and New chat is an outline button.
+- **Job controls:** with no active job, Status and Stop stay hidden, and so do Go, Download and Exclude until a job needs them.
+- **Keyboard and screen readers:** icon buttons have accessible names, tooltips on hover and keyboard focus, and a visible focus ring.
+- **Readable text:** text colors meet 4.5:1 in both themes, and chat reading text stays near 60 characters per line while code stays wide.
+- **Why it's free:** the free builds replace the Donate section and the bottom-right Donate button with one line linking to the Why It's Free! page, and the button reads "Why it's free".
+- **Windows version:** AIME.exe takes its version from package.json and is compiled during the build. A stale-version check stops a build whose files disagree.
+- **Windows update checks:** a bundled certificate list lets "Check now" verify GitHub on a fresh Windows 11.
+
 ## 3.3.0 (2026-12-23)
 
 - **Five-control agent security:** Separation of Authority (automatic secret redaction and strict agent environment isolation), Observation-Bound Actions (screen and file-state preflight checks against time-of-check/time-of-use changes), Reconciliation Instead of Replay (write-ahead action journal), Exact-Call Single-Use Approvals (HMAC-signed call digests), and Evidence-Gated Completion.

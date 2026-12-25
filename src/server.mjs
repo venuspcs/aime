@@ -34,7 +34,7 @@ import * as LIB from './library.mjs'; import * as FS from './faststore.mjs'; imp
 import { socketPath, pairingSecretPath, runtimeDir, pipeKey, pipeProof, rotatePipeKey } from './apitoken.mjs'
 import { randomBytes } from 'node:crypto'   // 3.1.0 Windows: pipe challenge nonces
 import * as W28 from './win28.mjs'; import * as A28 from './aime28.mjs'; import * as ADD from './addons.mjs'; import * as EX from './extras.mjs'; import * as F6 from './features286.mjs'
-import * as SL from './seclab.mjs'; import * as KW from './kiwixsrv.mjs'
+import * as SL from './seclab.mjs'; import * as SLT from './seclabtarget.mjs'; import * as KW from './kiwixsrv.mjs'
 import { createPrivMem } from './privmem.mjs'   // 3.1.0: optional Private Shared Memory, off by default
 import { rememberIntent, aboutUser } from './memtext.mjs'
 
@@ -1160,7 +1160,17 @@ async function seclabRespond(b, res, sl) {
     // ---- 2.9.5 direct-run path: a literal tool command runs right away, no model in the loop ----
     let plan = SL.directRunPlan(instruction, allow)
     let autoNote = ''
-    if (plan.kind === 'none' && SL.wantsSubnetSweep(instruction)) {
+    // 3.4.0: a named host, URL or IP is the target. Never fall back to the local network.
+    const named = SLT.parseNamedTarget(instruction)
+    const explicitSweep = SL.wantsSubnetSweep(instruction) && !named
+    if (named && plan.kind === 'none' && (SLT.hasCheckVerb(instruction) || named.kind === 'url' || SLT.isGoogleHosted(named.host) || /\b(website|site|domain|headers?|certificate|tls|https?)\b/i.test(instruction))) {
+      const report = await SLT.webCheck(named)
+      return emit(report, 'security-lab')
+    }
+    if (!named && plan.kind === 'none' && SLT.hasCheckVerb(instruction) && !explicitSweep) {
+      return emit(SLT.ASK_TARGET, 'security-lab')
+    }
+    if (plan.kind === 'none' && explicitSweep) {
       if (!subnet) {
         return emit('I could not detect this machine\'s local network, so I did not run a sweep. Type the command with your subnet, e.g.  Security Lab nmap -sn <your subnet>', 'security-lab')
       }

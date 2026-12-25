@@ -13,7 +13,7 @@ AIME.exe is built on Windows from windows/AIMELauncher.cs (see the header of tha
 The Windows server imports no npm packages; dsh/rea (node_modules) only run agent jobs, which need the Linux
 sandbox, so they are left out on purpose.
 """
-import argparse, hashlib, io, json, os, re, sys, zipfile
+import argparse, hashlib, io, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 from PIL import Image
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,10 +40,43 @@ def walk(base, rel):
                 continue
             yield p, os.path.relpath(p, base).replace(os.sep, '/')
 
+def compile_launcher(ver, csc=None):
+    """3.4.0: compile AIME.exe here, with the version from package.json. Never reuse a precompiled exe."""
+    src = open(os.path.join(REPO, 'windows', 'AIMELauncher.cs'), encoding='utf-8').read().replace('@AIME_VERSION@', ver)
+    if '@AIME_VERSION@' in src:
+        sys.exit('version placeholder left in AIMELauncher.cs')
+    tmp = tempfile.mkdtemp(prefix='aime-launcher-')
+    cspath = os.path.join(tmp, 'AIMELauncher.cs')
+    open(cspath, 'w', encoding='utf-8').write(src)
+    ico = os.path.join(REPO, 'windows', 'AIME.ico')
+    out = os.path.join(tmp, 'AIME.exe')
+    csc = csc or os.environ.get('AIME_CSC') or ''
+    if not csc:
+        for cand in ('/usr/lib/mono/4.5/csc.exe',):
+            if os.path.exists(cand):
+                csc = cand
+    cmd = None
+    if csc and os.path.exists(csc):
+        runner = [] if os.name == 'nt' else ['wine']
+        cmd = runner + [csc, '/nologo', '/optimize+', '/target:winexe', '/platform:x64', '/r:System.Windows.Forms.dll', '/out:' + out, cspath]
+        if os.path.exists(ico):
+            cmd.insert(-2, '/win32icon:' + ico)
+    elif shutil.which('mcs'):
+        cmd = ['mcs', '-nologo', '-optimize+', '-target:winexe', '-r:System.Windows.Forms.dll', '-out:' + out, cspath]
+    if not cmd:
+        sys.exit('no C# compiler found: pass --csc or set AIME_CSC')
+    subprocess.run(cmd, check=True)
+    if not os.path.exists(out):
+        sys.exit('AIME.exe was not produced')
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--node-dir', required=True)
-    ap.add_argument('--launcher-exe', required=True)
+    ap.add_argument('--launcher-exe', help='ignored unless --use-prebuilt-launcher is given; 3.4.0 compiles AIME.exe from windows/AIMELauncher.cs')
+    ap.add_argument('--use-prebuilt-launcher', action='store_true', help='use --launcher-exe as is (still checked for a stale version)')
+    ap.add_argument('--csc', help='path to csc.exe (run through wine on Linux)')
     ap.add_argument('--python-embed', required=True)
     ap.add_argument('--wheels', required=True)
     ap.add_argument('--out', required=True)
@@ -66,7 +99,13 @@ def main():
     for f in WIN_TOP:
         entries.append((top + '/' + f, os.path.join(REPO, 'windows', f)))
     entries.append((top + '/AIME.ico', ico))
-    entries.append((top + '/AIME.exe', a.launcher_exe))
+    launcher = a.launcher_exe if a.use_prebuilt_launcher else compile_launcher(ver, a.csc)
+    if not launcher:
+        sys.exit('--use-prebuilt-launcher needs --launcher-exe')
+    chk = subprocess.run([sys.executable, os.path.join(REPO, 'scripts', 'check-version.py'), '--exe', launcher])
+    if chk.returncode:
+        sys.exit('stale AIME.exe version; refusing to package')
+    entries.append((top + '/AIME.exe', launcher))
     entries.append((top + '/app/node/node.exe', os.path.join(a.node_dir, 'node.exe')))
     entries.append((top + '/app/node/LICENSE-node.txt', os.path.join(a.node_dir, 'LICENSE')))
     # Portable Python: the embeddable zip, then every wheel unpacked into Lib/site-packages.

@@ -35,7 +35,7 @@ w.jv_toggle.setChecked(True); pump()
 ok(w.jv is not None and w.jv.shell is not None and w.tabs.count() == 0 and w.centralWidget() is w.jv.shell, 'ON: two-pane shell replaces the tabs')
 ok(w.jv.shell.keys == ['chat', '__divider__', 'about', 'bots', 'hardware', 'jobs', 'library', 'tools', 'memory', 'models', 'peers', 'projects', 'settings'], 'ON (2.0): Home, divider, then About/Bots/Jobs/Library/Local AI/Memory/Models/Peers/Projects/Settings A-Z')
 ok(cfgj().get('enabled') is True, 'ON: choice persisted in config.json')
-ok('QGroupBox' in app.styleSheet() and '#00ffcc' in app.styleSheet(), 'ON: HUD theme applied')
+ok('QGroupBox' in app.styleSheet() and '#2fe3c8' in app.styleSheet(), 'ON: HUD theme applied')
 ok(w.jv.j['mini']['alwaysOnTop'] is False, 'mini window is not always-on-top by default')
 ok(not w.jv.shell.orb.timer.isActive(), 'ON: idle orb stays still')
 from PyQt6.QtGui import QFont

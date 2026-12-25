@@ -4,21 +4,9 @@
 
 Built by a disabled Navy veteran. Free and open source.
 
-**Current version: AIME 3.3.0** (released December 23, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
+**Current version: AIME 3.4.0** (December 25, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
 
-[Download AIME 3.3.0](https://github.com/venuspcs/aime/releases/tag/v3.3.0) · [Watch the Cyberdeck OS 2 walkthrough](https://youtu.be/j5BixHKhTME) · [Watch the AIME 3.1.0 demo](https://youtu.be/HMmX4LKE3-I) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
-
-## Watch: Cyberdeck OS 2 - Your Private Digital Fortress
-
-[![Watch Cyberdeck OS 2: Your Private Digital Fortress on YouTube](https://img.youtube.com/vi/j5BixHKhTME/hqdefault.jpg)](https://youtu.be/j5BixHKhTME)
-
-**[Watch the full Cyberdeck OS 2 walkthrough on YouTube](https://youtu.be/j5BixHKhTME)**: see AIME, the offline AI super-agent, running on Cyberdeck OS 2 starting at [05:27](https://youtu.be/j5BixHKhTME?t=327), alongside CyberShield, CyberNAS and the Windows 11-style desktop.
-
-## Watch the demo: AIME 3.1.0 Private Shared Memory
-
-[![Watch the AIME 3.1.0 Private Shared Memory demo on YouTube](https://img.youtube.com/vi/HMmX4LKE3-I/hqdefault.jpg)](https://youtu.be/HMmX4LKE3-I)
-
-**[Watch the AIME 3.1.0 demo on YouTube](https://youtu.be/HMmX4LKE3-I)**: see Private Shared Memory carry what you tell AIME from one computer to another, end-to-end encrypted.
+[Download AIME 3.4.0](https://github.com/venuspcs/aime/releases/tag/v3.4.0) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -183,13 +171,9 @@ The script stamps the commit, builds with `flatpak-builder`, and writes `AIME-<v
 - AIME Test Suite: <https://github.com/venuspcs/aime-test-suite>
 - Earlier AIME releases: <https://github.com/venuspcs/cyberdeck-os/releases>
 
-## Donate
+## Why it's free
 
-AIME is free, with no ads, no account and no subscription. If she helps you, please consider supporting her development. The goal is $150 a month.
-
-**[Sponsor AIME on GitHub](https://github.com/sponsors/venuspcs)**
-
-The Donate button is always in the bottom right corner of the app, and the About page has a Donate section too.
+This is free for everyone, and you can read why here: [Why It's Free!](https://www.veteranprepper.org/p/why-its-free.html)
 
 ## License
 

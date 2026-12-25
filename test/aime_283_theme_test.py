@@ -32,7 +32,7 @@ assert 'Cyberdeck Amber' in names and 'Red Light' in names
 seen_accents = {}
 for name in names:
     j = jcfg(name, custom); c = theme.active_colors(j); theme.set_current(c)
-    want = (theme.PRESETS[name]['colors'] if name in theme.PRESETS else custom[name]['colors'] if name in custom else theme.COLORS['normal'])['accent']
+    want = (theme.PRESETS[name]['colors'] if name in theme.PRESETS else custom[name]['colors'] if name in custom else theme.theme_spec({'themeName': 'Jarvis'})['colors'])['accent']
     assert c['accent'] == want, (name, c['accent'], want); seen_accents[name] = c['accent']
     # the app stylesheet
     css = theme.stylesheet(False, theme.theme_spec(j)); assert c['accent'] in css and c['panel'] in css and c['line'] in css, name

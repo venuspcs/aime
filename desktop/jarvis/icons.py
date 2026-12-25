@@ -50,4 +50,9 @@ class IconButton(QAbstractButton):
             p.setBrush(col); p.drawRoundedRect(QRectF(c.x() - 5 * s, c.y() - 5 * s, 10 * s, 10 * s), 1.5 * s, 1.5 * s); p.setBrush(Qt.BrushStyle.NoBrush)
         elif self.kind == 'eye':
             path = QPainterPath(); path.moveTo(c.x() - 9 * s, c.y()); path.quadTo(c.x(), c.y() - 9 * s, c.x() + 9 * s, c.y()); path.quadTo(c.x(), c.y() + 9 * s, c.x() - 9 * s, c.y()); p.drawPath(path); p.drawEllipse(c, 2.8 * s, 2.8 * s)
+        if self.hasFocus():
+            from . import theme
+            fp = QPen(QColor(theme.current().get('focus') or col), 2)
+            p.setPen(fp); p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 8, 8)
         p.end()
