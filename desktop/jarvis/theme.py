@@ -336,6 +336,14 @@ QComboBox::down-arrow {{ image: url({__import__('os').path.join(__import__('os')
 QPushButton[destructive="true"] {{ background: transparent; color: {t['danger']}; border: 1px solid {t['danger_border']}; }}
 QPushButton[destructive="true"]:disabled {{ color: {t['text_disabled']}; border-color: {t['border']}; background: transparent; }}
 QLabel#pageLead {{ color: {t['text_secondary']}; font-size: 14px; }}
+QGroupBox {{ background: transparent; border: none; border-radius: 0px; margin-top: 4px; padding: 8px 0px 4px 0px; }}
+QGroupBox::title {{ background: transparent; }}
+QGroupBox QWidget, QWidget#disclose, QWidget#disclose QWidget {{ background: transparent; }}
+QGroupBox QPushButton, QGroupBox QToolButton {{ background: {t['surface_raised']}; }}
+QGroupBox QPushButton[primary="true"] {{ background: {t['primary']}; }}
+QGroupBox QPushButton[outline="true"], QGroupBox QPushButton[destructive="true"], QGroupBox QPushButton[quiet="true"] {{ background: transparent; }}
+QGroupBox QLineEdit, QGroupBox QPlainTextEdit, QGroupBox QTextEdit, QGroupBox QTextBrowser, QGroupBox QComboBox, QGroupBox QSpinBox, QGroupBox QDoubleSpinBox, QGroupBox QKeySequenceEdit, QGroupBox QListWidget, QGroupBox QTableWidget {{ background: {t['surface']}; }}
+QGroupBox QComboBox QAbstractItemView {{ background: {t['surface_raised']}; }}
 QFrame#planbar {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 12px; }}
 QTabWidget::pane {{ border: 1px solid {t['border']}; }}
 QTabBar::tab {{ background: {t['surface']}; color: {t['text']}; padding: 8px 12px; border: 1px solid {t['border']}; }}

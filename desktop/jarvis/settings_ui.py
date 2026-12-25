@@ -60,7 +60,7 @@ class JarvisSettings(QWidget):
             for k in path.split('.'): d = d[k]
             c.setChecked(bool(d)); c.toggled.connect(lambda on, p=path: self.put(p, on)); c.setToolTip(tip or text)
             lab = QLabel(text); lab.setWordWrap(True); lab.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
-            h.addWidget(c, 0); h.addWidget(lab, 1); row.setMinimumWidth(0); return row
+            h.addWidget(c, 0); h.addWidget(lab, 1); row.setMinimumWidth(0); row.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum); return row   # 3.4.0: rows keep their own height, so spacing stays even
         # ---- look
         g = QGroupBox('Look'); f = QFormLayout(g); f.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows); f.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         f.addRow('', chk('HUD theme (near-black, cyan, pixel headings)', 'features.theme')); f.addRow('', chk('Orb', 'features.orb'))

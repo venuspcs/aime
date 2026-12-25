@@ -1,5 +1,5 @@
 """AIME 3.4.0: give every page the concept header, one margin, quiet resize grips and real empty states."""
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QObject, QEvent, QTimer
 from PyQt6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton,
                              QSizePolicy, QTableWidget, QVBoxLayout, QWidget)
 
@@ -61,7 +61,7 @@ def _header(title, lead):
 
 def _empty(text, button_text, slot):
     box = QFrame(); box.setObjectName('emptyState'); box.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-    v = QVBoxLayout(box); v.setContentsMargins(24, 32, 24, 32); v.setSpacing(12)
+    v = QVBoxLayout(box); v.setContentsMargins(24, 20, 24, 20); v.setSpacing(12)
     lab = QLabel(text); lab.setAlignment(Qt.AlignmentFlag.AlignCenter); lab.setWordWrap(True); lab.setObjectName('pageLead')
     v.addWidget(lab)
     if button_text and slot:
@@ -100,6 +100,8 @@ def polish(main):
     if getattr(main, '_polished34', False):
         return
     main._polished34 = True
+    fix_wrapped_heights(main)
+    _wh_timer = QTimer(main); _wh_timer.timeout.connect(lambda: fix_wrapped_heights(main)); _wh_timer.start(1500); main._wh_timer34 = _wh_timer
     shell = main.jv.shell if (getattr(main, 'jv', None) and main.jv.shell) else None
     if shell is None:
         return
@@ -132,8 +134,10 @@ def polish(main):
 
         def sync_models():
             try:
-                models._empty34.setVisible(models.t.rowCount() == 0)
-                models.models_section.setVisible(models.t.rowCount() > 0)
+                none = models.t.rowCount() == 0
+                models._empty34.setVisible(none)
+                models.models_section.setVisible(not none)
+                models.remove_b.setVisible(not none)   # nothing to uninstall while the list is empty
                 picked = models._selected()
                 models.remove_b.setEnabled(bool(picked))
                 _align_table(models.t, {'Size'})
@@ -202,3 +206,33 @@ def _regroup_library(lib):
     lib.q.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
     lay.insertLayout(at, search_row)
     lay.insertLayout(at + 1, action_row)
+
+
+class _WrapHeight(QObject):
+    """Keeps a word-wrapped label (horizontal policy Ignored) at the height its text needs for its real width."""
+    def eventFilter(self, obj, ev):
+        if ev.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.LayoutRequest):
+            try:
+                if obj.wordWrap() and obj.width() > 0:
+                    h = obj.heightForWidth(obj.width())
+                    if h > 0 and obj.maximumHeight() != h:
+                        obj.setMaximumHeight(h)
+            except RuntimeError:
+                pass
+        return False
+
+
+def fix_wrapped_heights(root):
+    """3.4.0: wrapped checkbox labels in settings reported a tall size hint (computed at a tiny width), which made rows uneven."""
+    from PyQt6.QtWidgets import QLabel, QSizePolicy
+    keeper = getattr(root, '_wrapheight34', None)
+    if keeper is None:
+        keeper = _WrapHeight(root); root._wrapheight34 = keeper
+    for lab in root.findChildren(QLabel):
+        if lab.wordWrap() and lab.sizePolicy().horizontalPolicy() == QSizePolicy.Policy.Ignored and not getattr(lab, '_wh34', False):
+            lab._wh34 = True
+            lab.installEventFilter(keeper)
+            if lab.width() > 0:
+                h = lab.heightForWidth(lab.width())
+                if h > 0:
+                    lab.setMaximumHeight(h)

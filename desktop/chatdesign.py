@@ -94,7 +94,7 @@ def apply_chat_design(main, w, v, row):
     main.b_send.setProperty('primary', 'true'); main.b_send.setText('Send  →'); main.b_send.setMinimumHeight(44)
     main.b_send.setAccessibleName('Send')
     main.c_newchat.setProperty('outline', 'true'); main.c_newchat.setAccessibleName('New chat')
-    main.c_proj.setMinimumWidth(180); main.c_model.setMinimumWidth(220)
+    main.c_proj.setMinimumWidth(180); main.c_model.setMinimumWidth(300)
     main.c_proj.setSizeAdjustPolicy(main.c_proj.SizeAdjustPolicy.AdjustToContents)
     main.c_clear.setProperty('quiet', 'true')
     main.b_stop.setProperty('danger', 'true'); main.b_stop.setText('Stop')
@@ -186,7 +186,7 @@ def apply_responsive(main):
         else:
             shell.side.setFixedWidth(248)
     narrow = wdt < 900
-    for cb, wide in ((main.c_proj, 180), (main.c_model, 220)):
+    for cb, wide in ((main.c_proj, 180), (main.c_model, 300)):
         cb.setMinimumWidth(90 if narrow else wide)
     if hasattr(main, 'c_newproj'):
         main.c_newproj.setVisible(wdt >= 760)

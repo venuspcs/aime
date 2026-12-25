@@ -1,7 +1,7 @@
 """AIME 3.4.0: keep chat reading text near 60 characters per line; code blocks stay wide."""
 import html as _html
 import re
-from PyQt6.QtGui import QFontMetrics, QTextCursor, QTextDocument, QTextFormat
+from PyQt6.QtGui import QFont, QFontMetrics, QTextCursor, QTextDocument, QTextFormat
 
 PROSE_CHARS = 60
 
@@ -69,38 +69,84 @@ def measure_html(markdown_text, font, viewport_width):
     return ''.join(out)
 
 
-def _blocks_html(markdown_text, font, viewport_width, code_bg, code_border, head_bg, muted):
-    """Render one message body: prose capped near 60 characters, code in a panel with a header."""
+def _inline_html(block, code_bg, text_color):
+    """Inline markup of one block; inline code gets a monospace span on the code background."""
+    parts = []
+    it = block.begin()
+    while not it.atEnd():
+        frag = it.fragment()
+        if frag.isValid():
+            txt = _html.escape(frag.text())
+            fmt = frag.charFormat()
+            try:
+                fams = fmt.fontFamilies() or []
+            except Exception:
+                fams = []
+            if isinstance(fams, str):
+                fams = [fams]
+            mono = any('mono' in str(f).lower() for f in fams) or fmt.fontFixedPitch()
+            if fmt.isAnchor() and fmt.anchorHref():
+                txt = '<a href="%s">%s</a>' % (_html.escape(fmt.anchorHref()), txt)
+            if mono and not _is_code(block):
+                txt = '<span style="font-family:monospace; background-color:%s;">&nbsp;%s&nbsp;</span>' % (code_bg, txt.replace(' ', '&nbsp;'))
+            else:
+                if fmt.fontWeight() >= 600:
+                    txt = '<b>%s</b>' % txt
+                if fmt.fontItalic():
+                    txt = '<i>%s</i>' % txt
+            parts.append(txt)
+        it += 1
+    return ''.join(parts) if parts else _html.escape(block.text())
+
+
+def _code_line(line, wrap):
+    """One code line with its leading whitespace kept. Qt turns no-break spaces back into plain spaces in text and on copy."""
+    if line == '':
+        return ''
+    line = line.replace('\t', '    ')
+    lead = len(line) - len(line.lstrip(' '))
+    rest = line[lead:]
+    tail = len(rest) - len(rest.rstrip(' '))
+    core = rest[:len(rest) - tail] if tail else rest
+    body = _html.escape(core)
+    if wrap:
+        body = body.replace(' ', '&nbsp;<wbr>').replace('.', '.<wbr>').replace(',', ',<wbr>').replace('(', '(<wbr>').replace('_', '_<wbr>')
+    else:
+        while '  ' in body:
+            body = body.replace('  ', '&nbsp; ')
+    return '&nbsp;' * lead + body + '&nbsp;' * tail
+
+
+def _blocks_html(markdown_text, font, viewport_width, code_bg, code_border, head_bg, muted, accent=None):
+    """Render one message body: prose capped near 60 characters, code in a panel with a header, exact code whitespace."""
     doc = QTextDocument()
     doc.setDefaultFont(font)
     doc.setMarkdown(markdown_text or '')
     fm = QFontMetrics(font)
     ch = max(6, fm.horizontalAdvance('0'))
     width = max(120, min(PROSE_CHARS * ch + 24, viewport_width - 48))
+    accent = accent or muted
     out = []
     code_lines = []
+    wrap = bool(viewport_width and viewport_width < 700)
 
     def flush_code():
         if not code_lines:
             return
-        body = []
-        for line in code_lines:
-            esc = _html.escape(line) or '&nbsp;'
-            if viewport_width and viewport_width < 700:
-                esc = esc.replace(' ', '&nbsp;<wbr>').replace('.', '.<wbr>').replace(',', ',<wbr>').replace('(', '(<wbr>').replace('_', '_<wbr>')
-            body.append(esc)
+        while code_lines and code_lines[-1] == '':
+            code_lines.pop()
+        body = [_code_line(line, wrap) for line in code_lines]
         panel_w = max(160, viewport_width - 56) if viewport_width < 900 else min(max(420, viewport_width - 80), 980)
         out.append(
             '<table width="%d" cellspacing="0" cellpadding="0" align="left" style="margin-top:6px; margin-bottom:6px;">'
             '<tr><td bgcolor="%s" style="padding:6px 12px;"><span style="color:%s; font-size:12px;">Code</span></td></tr>'
-            '<tr><td bgcolor="%s" style="padding:8px 12px;"><span style="font-family:monospace;">%s</span></td></tr></table>'
+            '<tr><td bgcolor="%s" style="padding:8px 12px;"><pre style="margin:0; font-family:monospace;">%s</pre></td></tr></table>'
             % (panel_w, head_bg, muted, code_bg, '<br>'.join(body))
         )
         code_lines.clear()
 
     block = doc.begin()
     while block.isValid():
-        inner = _fragment(block)
         code = _is_code(block)
         text = block.text()
         lst = block.textList()
@@ -110,19 +156,40 @@ def _blocks_html(markdown_text, font, viewport_width, code_bg, code_border, head
             flush_code()
             if not text and block.blockFormat().hasProperty(QTextFormat.Property.BlockTrailingHorizontalRulerWidth):
                 pass
-            elif text or inner:
+            elif text:
+                inner = _inline_html(block, code_bg, None)
                 prefix = ''
                 if lst is not None:
-                    prefix = '• '
+                    prefix = '<span style="color:%s;">&#8226;</span>&nbsp;&nbsp;' % accent
                     try:
                         if lst.format().style() == lst.format().Style.ListDecimal:
-                            prefix = '%d. ' % (lst.itemNumber(block) + 1)
+                            prefix = '<span style="color:%s;">%d.</span>&nbsp;&nbsp;' % (accent, lst.itemNumber(block) + 1)
                     except Exception:
                         pass
+                lvl = block.blockFormat().headingLevel()
+                if lvl:
+                    inner = '<b>%s</b>' % inner
                 out.append('<p style="margin-top:2px; margin-bottom:2px;">%s%s</p>' % (prefix, inner))
         block = block.next()
     flush_code()
     return ''.join(out), width
+
+
+def _natural_width(markdown_text, font):
+    """Widest line of a message, in pixels, so a short user message gets a bubble sized to its text."""
+    doc = QTextDocument()
+    doc.setDefaultFont(font)
+    doc.setMarkdown(markdown_text or '')
+    fm = QFontMetrics(font)
+    widest = 0
+    block = doc.begin()
+    while block.isValid():
+        f = QFont(font)
+        if _is_code(block):
+            f.setFamily('monospace')
+        widest = max(widest, QFontMetrics(f).horizontalAdvance(block.text()) + (24 if block.textList() else 0))
+        block = block.next()
+    return widest
 
 
 def conversation_html(turns, font, viewport_width, theme):
@@ -132,7 +199,7 @@ def conversation_html(turns, font, viewport_width, theme):
     parts = []
     logo = theme.get('logo', '')
     for turn in turns:
-        body, width = _blocks_html(turn.get('text') or '', font, viewport_width, theme['code_bg'], theme['border'], theme['head_bg'], theme['muted'])
+        body, width = _blocks_html(turn.get('text') or '', font, viewport_width, theme['code_bg'], theme['border'], theme['head_bg'], theme['muted'], theme.get('accent'))
         stamp = ''
         if turn.get('at'):
             try:
@@ -141,13 +208,14 @@ def conversation_html(turns, font, viewport_width, theme):
             except Exception:
                 stamp = ''
         if turn.get('role') == 'user':
-            bubble_w = min(width + 40, max(180, int(viewport_width * 0.62)))
+            # A spacer cell caps the bubble at about 62% of the column; the inner table shrinks to short text.
+            spacer = 30 if viewport_width < 700 else 38
             parts.append(
-                '<table width="100%%" cellspacing="0" cellpadding="0"><tr><td align="right">'
-                '<p align="right" style="margin-top:10px; margin-bottom:2px;"><span style="color:%s; font-size:12px;">%s</span> <b>You</b></p>'
-                '<table width="%d" cellspacing="0" cellpadding="10" align="right"><tr><td bgcolor="%s">%s</td></tr></table>'
+                '<table width="100%%" cellspacing="0" cellpadding="0"><tr><td width="%d%%"></td><td align="right">'
+                '<p align="right" style="margin-top:10px; margin-bottom:2px;"><span style="color:%s; font-size:12px;">%s</span>&nbsp;&nbsp;<b>You</b></p>'
+                '<table cellspacing="0" cellpadding="10" align="right"><tr><td bgcolor="%s">%s</td></tr></table>'
                 '</td></tr></table>'
-                % (theme['muted'], _html.escape(stamp), bubble_w, theme['user_bg'], body)
+                % (spacer, theme['muted'], _html.escape(stamp), theme['user_bg'], body)
             )
         else:
             img = ('<img src="%s" width="22" height="22"> ' % logo) if logo else ''

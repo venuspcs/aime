@@ -29,3 +29,10 @@
 - release/ files restored from git (they were left out of the copy, not meant to be deleted).
 - Three flagged tests pass now: jarvis_gui_test.py, aime_200_test.py, aime_283_theme_test.py.
 - Rig: flatpak-builder runs in a Fedora container stored on Backup (aime-3.4/podman, SDK in aime-3.4/fp). Trial x86 build started from commit 2c00ffd, not final.
+## Dec 25 10:05 CT: stage 1 design fixes
+- Code panel: code lines render inside <pre>, so leading indentation, blank lines and trailing spaces stay on screen and when copied. Test: test/aime_340_code_test.py.
+- User bubble: spacer cell caps it near 62 percent, inner table shrinks to short text, right aligned; time sits before You.
+- Sidebar Home / Local AI: checked after navigation and badge refresh (same test).
+- Model dropdown minimum width 300 px so 'auto (router picks per task)' fits at 1024 and wider.
+- Settings and other pages: disclosure headers are plain headings with a small chevron; group boxes lose the border and fill; checkbox rows no longer stretch (wrapped labels capped to their real height).
+- Models empty state: Uninstall hidden while no models are installed; help text top aligned.

@@ -851,7 +851,7 @@ class Main(QMainWindow):
             tok = design34.tokens_for(name) or design34.DARK
             logo = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'assets', 'io.github.venuspcs.AIME.png')
             theme = dict(muted=tok['text_secondary'], code_bg=tok['code_bg'], border=tok['border'], head_bg=tok['surface_raised'],
-                         user_bg=tok['surface_raised'] if tok['mode'] == 'dark' else tok['primary_soft'], logo=logo if _os.path.isfile(logo) else '')
+                         user_bg=tok['surface_raised'] if tok['mode'] == 'dark' else tok['primary_soft'], accent=tok['primary'], logo=logo if _os.path.isfile(logo) else '')
             self.view.setHtml(chatmeasure.conversation_html(self.turns, self.view.font(), self.view.viewport().width(), theme))
         except Exception:
             self.view.setMarkdown(md)

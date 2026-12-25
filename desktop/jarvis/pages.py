@@ -1,6 +1,6 @@
 """Extra pages that exist only in the JARVIS two-pane window: Models and Memory."""
 import os
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QTimer, Qt
 from PyQt6.QtWidgets import (QCheckBox, QHBoxLayout, QHeaderView, QLabel, QListWidget, QMessageBox, QPlainTextEdit,
                              QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 from .theme import wrap_label
@@ -29,7 +29,8 @@ class ModelsPage(QWidget):
         self.models_section = VerticalSection('jarvis.models', self.t, 320, label='Models'); v.addWidget(self.models_section)
         self.remove_b = QPushButton('Uninstall selected…'); self.remove_b.clicked.connect(self.uninstall_selected); v.addWidget(self.remove_b)
         d = wrap_label('The router (auto) picks per task and always checks free RAM first; before every job you see the plan and can Go, Download a suggestion, Exclude a model, or STOP. There is no fixed size cap unless you set one under Settings. Uninstall asks before it removes a model.')
-        v.addWidget(d)
+        d.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        v.addWidget(d); v.addStretch(1)
 
     def refresh(self):
         ms = [m for m in (self.main.models or []) if '-aime:' not in m.get('model', '')]

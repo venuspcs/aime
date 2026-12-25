@@ -7,26 +7,28 @@ def header_style(c):
     """Style of a collapsible section header, from the theme colors."""
     return f"""
 QFrame#discloseHeader {{
-  background: {c['panel']};
-  border: 2px solid {c['accent']};
-  border-radius: 8px;
-  min-height: 48px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid {c['line']};
+  border-radius: 0px;
+  min-height: 36px;
 }}
 QFrame#discloseHeader[hover="true"] {{
-  background: {c['line']};
-  border: 2px solid {c['focus']};
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid {c['accent']};
 }}
 QLabel#discloseTitle {{
   color: {c['text']};
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   background: transparent;
 }}
 QLabel#discloseChevron {{
   color: {c['accent']};
-  font-size: 28px;
-  font-weight: 800;
-  min-width: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 24px;
   background: transparent;
 }}
 """
@@ -37,13 +39,13 @@ class DisclosureHeader(QFrame):
         super().__init__()
         self.setObjectName('discloseHeader')
         self.setStyleSheet(header_style(themecolors.current()))
-        self.setMinimumHeight(48)
+        self.setMinimumHeight(36)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._toggle = toggle
         self._hover = False
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(14, 8, 14, 8)
+        lay.setContentsMargins(0, 6, 4, 6)
         self.title = QLabel(title)
         self.title.setObjectName('discloseTitle')
         self.chevron = QLabel('▼')
