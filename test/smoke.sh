@@ -24,15 +24,16 @@ curl -s $A/v1/models | grep -q 'peer:rig/qwen3-coder:30b' && pass "rig's models 
 curl -s $A/v1/chat/completions -d '{"model":"ollama/gpt-oss:20b","messages":[{"role":"user","content":"hi"}]}' | grep -q 'mock@21434 answered as gpt-oss:20b' && pass "local model proxy" || fail local
 curl -s $A/v1/chat/completions -d '{"model":"peer:rig/qwen3-coder:30b","stream":true,"messages":[{"role":"user","content":"hi"}]}' | grep -q 'mock@21435 answered as qwen3-coder:30b' && pass "streamed chat through peer rig's GPU model" || fail peerchat
 curl -s $A/api/projects -d '{"name":"site-clone","model":{"provider":"peer:rig","model":"qwen3-coder:30b"}}' >/dev/null
-grep -q 'qwen3-coder:30b' $T/h1/AIME-Projects/site-clone/.aime/project.json && pass "per-project model saved in .aime/project.json" || fail project
+# 2.8+: a fresh install keeps projects in the data folder ($T/d1/projects), not ~/AIME-Projects
+grep -q 'qwen3-coder:30b' $T/d1/projects/site-clone/.aime/project.json && pass "per-project model saved in .aime/project.json" || fail project
 R=$(curl -s --max-time 60 $A/v1/chat/completions -d '{"model":"aime-agent/site-clone","messages":[{"role":"user","content":"build it"}]}')
 if echo "$R" | grep -q 'Waiting for you'; then
   R=$(curl -s --max-time 60 $A/v1/chat/completions -d '{"model":"aime-agent/site-clone","messages":[{"role":"user","content":"go"}]}')
 fi
 echo "$R" | grep -q 'build it' && pass "Open WebUI agent model ran dsh job" || { curl -s $A/api/jobs | head -c 300; J0=$(curl -s $A/api/jobs | sed "s/.*\"id\":\"\([^\"]*\)\".*/\1/"); curl -s $A/api/jobs/$J0; fail agent; }
-grep -q 'baseURL: http://127.0.0.1:28765/llm/site-clone/peer%3Arig/v1' $T/h1/AIME-Projects/site-clone/.aime/dsh.patch.yml && pass "dsh patch points at peer endpoint" || fail patch
+grep -q 'baseURL: http://127.0.0.1:28765/llm/site-clone/peer:rig/v1' $T/d1/projects/site-clone/.aime/dsh.patch.yml && pass "dsh patch points at peer endpoint" || fail patch
 J=$(curl -s $A/api/jobs -d '{"project":"handoff","task":"make hello.py","runOn":"rig"}' | sed 's/.*"id":"\([^"]*\)".*/\1/'); sleep 9
-curl -s $A/api/jobs/$J | grep -q '"status":"done"' && curl -s $A/api/jobs/$J | grep -q 'h2/AIME-Projects/handoff' && pass "job handed off to rig and ran in rig's workspace" || fail "handoff $(curl -s $A/api/jobs/$J)"
+curl -s $A/api/jobs/$J | grep -q '"status":"done"' && curl -s $A/api/jobs/$J | grep -q 'd2/projects/handoff' && pass "job handed off to rig and ran in rig's workspace" || fail "handoff $(curl -s $A/api/jobs/$J)"
 curl -s $A/api/route -d '{"task":"hello, what can you do?"}' | grep -q '"type":"chat"' && curl -s $A/api/route -d '{"task":"fix the bug in main.py"}' | grep -q '"type":"code"' && pass "auto router classifies and picks (incl. peer models)" || fail route
 curl -s $A/v1/models | grep -q 'aime-agent/auto' && pass "aime-agent/auto exposed" || fail auto
 # ---- plan / suggestions / consent / STOP / exclude (streaming /v1) ----

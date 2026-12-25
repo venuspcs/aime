@@ -49,3 +49,10 @@
 - 200% text (1280) and 400% zoom (logical 320 at scale 4): no horizontal page scroll.
 - Suite rerun suite-340-c.txt: 109 pass, 3 fail. scrub failed only because PROGRESS.md named a home path; reworded, scrub passes. aime_chat fails because the box has about 6 GB free memory, so the router refuses the test models. smoke fails because the box has no swap.
 - Packages not built from the final commit. The Rig still has the 2c00ffd trial tree.
+
+## Dec 25 release pass: stage 1 on The-Rig
+- Full suite on The-Rig from 1a81291 (isolated HOME on Backup, qa340/suite-1a81291): with system Node 20, 103/113. Node 20 lacks node:sqlite and zlib.zstdCompressSync.
+- Rerun of the failures with Node 24.24.0 (qa340/node-v24.24.0-linux-x64, checksum verified): cage_322, privmem310, worker, aime_260, seclab296 pass.
+- aime_chat passes on The-Rig (31 GB RAM): the box failure is low free memory.
+- smoke fails on The-Rig for stale assertions, not swap: it looked for projects in ~/AIME-Projects (since 2.8 a fresh install uses the data folder projects/), expected peer%3Arig (urlSeg keeps the colon), and fake-dsh wrote no file, so the job ends with "finished without writing any files". Test fixes: test/smoke.sh paths and URL, test/fake-dsh writes fake-dsh-output.txt. smoke then prints ALL PASSED on The-Rig.
+- Still failing on The-Rig, hardware/package dependent: vram, aime_200_test, aime_287b (The-Rig has an NVIDIA RTX 3060 Ti and its driver; these assume no NVIDIA), aime_270_test (Rig python3-pyqt6 has no QtPdf).
