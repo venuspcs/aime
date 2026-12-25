@@ -182,14 +182,14 @@ def apply_responsive(main):
         elif wdt < 560:
             shell.side.setFixedWidth(132)
         elif wdt < 900:
-            shell.side.setFixedWidth(180)
+            shell.side.setFixedWidth(236)
         else:
             shell.side.setFixedWidth(248)
     narrow = wdt < 900
-    for cb, wide in ((main.c_proj, 180), (main.c_model, 300)):
-        cb.setMinimumWidth(90 if narrow else wide)
+    main.c_proj.setMinimumWidth(120 if narrow else 180)
+    main.c_model.setMinimumWidth(300 if not narrow else (230 if wdt >= 700 else 150))
     if hasattr(main, 'c_newproj'):
-        main.c_newproj.setVisible(wdt >= 760)
+        main.c_newproj.setVisible(wdt >= 900)
     if hasattr(main, 'chat_title'):
         main.chat_title.setVisible(wdt >= 560)
     for name in ('l_proj', 'l_model'):
