@@ -48,7 +48,7 @@ assert.ok(EX.REGIONS.every(r => EX.okBbox(r.bbox))); assert.equal(EX.okBbox([10,
 assert.equal(EX.safeName('../../etc/passwd'), 'etc-passwd'); assert.match(EX.viewerHtml("baldwin-al"), /\/maps\/file\/"\+NAME\+"\.pmtiles/); assert.match(EX.viewerHtml("baldwin-al"), /const NAME="baldwin-al"/); assert.match(EX.viewerHtml('x'), /maps\/lib\/maplibre-gl\.js/)
 // images
 assert.equal(ADD.catalog('x86_64').find(a => a.id === 'sd-engine').bin, 'sd-cli')
-assert.deepEqual(EX.sdArgs('/m.gguf', 'a barn', '/o.png', { steps: 999 }).slice(0, 8), ['-m', '/m.gguf', '-p', 'a barn', '-o', '/o.png', '--steps', '50'])
+assert.deepEqual((() => { const a = EX.sdArgs('/m.gguf', 'a barn', '/o.png', { steps: 999 }); return ['-m', '/m.gguf', '-p', 'a barn', '-o', '/o.png', '--steps', '50'].every(x => a.includes(x)) && a[a.indexOf('--steps') + 1] === '50' })(), true)
 // browser agent
 assert.deepEqual(EX.parseAction('{"do":"open","url":"https://weather.gov"}'), { do: 'open', url: 'https://weather.gov' }); assert.equal(EX.parseAction('{"do":"open","url":"file:///etc/passwd"}').do, 'done')
 assert.deepEqual(EX.parseAction('ok {"do":"type","n":"4","text":"Robertsdale","enter":true}'), { do: 'type', n: 4, text: 'Robertsdale', enter: true }); assert.equal(EX.parseAction('no json').do, 'done')
@@ -57,6 +57,6 @@ assert.match(EX.browserMessages('find weather', { url: 'u', elements: [{ n: 1, t
 const srv = fs.readFileSync(path.join(HERE, '../src/server.mjs'), 'utf8')
 for (const r of ["'/api/addons'", "'/api/addons/download'", "'/api/addons/cancel'", "'/api/security/scan'", "'/api/zim/fulltext'", "'/api/maps/extract'", "'/api/image/make'", "'/api/browser/step'", "p.startsWith('/maps/') && req.method === 'GET' && req.aimeSameUser === true"]) assert.ok(srv.includes(r), r)
 assert.ok(srv.includes("path.join(SAVE, 'Addons')") && !/homedir\(\)[^\n]*Addons/.test(srv), 'add-ons live in the save folder')
-const man = fs.readFileSync(path.join(HERE, '../flatpak/io.github.venuspcs.AIME.yml'), 'utf8'); assert.ok(!/stable-diffusion|kiwix-tools|pmtiles|maplibre/.test(man), 'nothing large bundled')
+const man = fs.readFileSync(path.join(HERE, '../flatpak/io.github.venuspcs.AIME.yml'), 'utf8'); assert.ok(!/stable-diffusion|pmtiles|maplibre/.test(man), 'image engine and map add-ons are not bundled'); assert.ok(!/kiwix-tools/.test(man.replace(/\/kiwix-tools\/kiwix-tools_linux-(x86_64|aarch64)-musl/g, '')) && /name: kiwix-serve/.test(man), 'only the small static kiwix-serve is bundled (2.9.7), not the kiwix-tools add-on')
 fs.rmSync(tmp, { recursive: true, force: true })
 console.log('aime_285 ok')

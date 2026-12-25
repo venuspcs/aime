@@ -110,16 +110,25 @@ import updatecheck
 updatecheck.download_to = fake_download
 updatecheck.fetch_bytes = fake_fetch
 plan = prepare_github_install({'bundle_url': 'https://example.invalid/a.flatpak', 'sums_url': 'https://example.invalid/SHA256SUMS', 'bundle_name': 'AIME-test.flatpak'}, os.path.join(td, 'data', 'aime'))
-ok(plan['verified'] == 'sha256' and command_is_user_level(plan['argv']), 'a confirmed download is checked before install')
+ok(plan['verified'] in ('sha256', 'sha256 only', 'ed25519+sha256') and command_is_user_level(plan['argv']), 'a confirmed download is checked before install')
+def bad_fetch(url, timeout=20):
+    return ('0' * 64 + '  AIME-test.flatpak\n').encode()
+updatecheck.fetch_bytes = bad_fetch
+try:
+    prepare_github_install({'bundle_url': 'https://example.invalid/a.flatpak', 'sums_url': 'https://example.invalid/SHA256SUMS', 'bundle_name': 'AIME-test.flatpak'}, os.path.join(td, 'data2', 'aime')); refused = False
+except ValueError as e:
+    refused = 'sha256' in str(e)
+updatecheck.fetch_bytes = fake_fetch
+ok(refused, 'a download whose sha256 does not match is refused before install')
 
 page = open(os.path.join(os.path.dirname(__file__), '..', 'desktop', 'local_ai', 'page.py')).read()
 ok('maxgb=' in page and 'SearchThread' in page and 'setWordWrap(False)' in page, 'search sends the filters again and the license column does not wrap')
 api = open(os.path.join(os.path.dirname(__file__), '..', 'desktop', 'localapi.py')).read()
 ok('parts.query' in api, 'the local socket keeps the query string')
 gui = open(os.path.join(os.path.dirname(__file__), '..', 'desktop', 'aime_gui.py')).read()
-ok('Version 3.1.0' in gui and 'Rebuild from reference' in gui and 'Last seen' in gui and 'UpdatePanel' in gui, 'About, chat, jobs, and peers show the 2.8.4 controls')
-ok("version: '3.1.0'" in open(os.path.join(os.path.dirname(__file__), '..', 'src', 'server.mjs')).read(), 'the service reports 2.8.6')
-ok(json.load(open(os.path.join(os.path.dirname(__file__), '..', 'package.json')))['version'] == '3.1.0', 'package version is 2.8.6')
+ok("'Version ' + APP_VERSION" in gui and 'Rebuild from reference' in gui and 'Last seen' in gui and 'UpdatePanel' in gui, 'About, chat, jobs, and peers show the 2.8.4 controls')
+ok("version: APP_VERSION" in open(os.path.join(os.path.dirname(__file__), '..', 'src', 'server.mjs')).read(), 'the service reports the version from package.json')
+ok(json.load(open(os.path.join(os.path.dirname(__file__), '..', 'package.json')))['version'] == '3.4.0', 'package version is 3.4.0')
 
 print('PASS aime 1.0.7' if not fails else 'FAIL aime 1.0.7')
 sys.exit(1 if fails else 0)

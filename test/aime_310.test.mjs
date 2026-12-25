@@ -4,10 +4,10 @@ import fs from 'node:fs'; import path from 'node:path'; import assert from 'node
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..')
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8')
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('ok  ', m) }
-ok(JSON.parse(rd('package.json')).version === '3.1.0', 'package version is 3.1.0')
+ok(JSON.parse(rd('package.json')).version === '3.4.0', 'package version is 3.4.0')
 const srv = rd('src/server.mjs'), gui = rd('desktop/aime_gui.py')
-ok(srv.includes("version: '3.1.0'") && gui.includes('Version 3.1.0') && rd('src/aime28.mjs').includes('AIME/3.1.0'), 'service, About and user agent say 3.1.0')
-ok(rd('flatpak/io.github.venuspcs.AIME.metainfo.xml').includes('<release version="3.1.0"'), 'metainfo has the 3.1.0 release')
+ok(srv.includes('version: APP_VERSION') && gui.includes("'Version ' + APP_VERSION") && rd('src/aime28.mjs').includes('AIME/${AIME_UA_VERSION}'), 'service, About and user agent read the version from package.json')
+ok(rd('flatpak/io.github.venuspcs.AIME.metainfo.xml').includes('<release version="3.4.0"'), 'metainfo has the 3.4.0 release')
 // no API-key-style strings of the old cloud memory service anywhere in the tree
 const files = execFileSync('git', ['-C', root, 'ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\n').filter(Boolean)
 const keyish = new RegExp('mk' + 'o_')
@@ -20,7 +20,7 @@ ok(/if \(!enabled\(\)\) throw new Error\('Private Shared Memory is off/.test(rd(
 ok(!/privmem[^\n]*enabled:\s*true/.test(rd('src/config.mjs')), 'config has no default that turns it on')
 ok(gui.includes('build_privmem_box') && gui.includes('Create Account') && gui.includes('Sign In') && gui.includes('Sign Out') && gui.includes('Linked Devices') && gui.includes('Revoke Selected Device') && gui.includes('Sync Now') && gui.includes('Local only'), 'Settings has the Private Shared Memory controls')
 ok(gui.includes('self.pm_status.setTextFormat(Qt.TextFormat.PlainText)'), 'Private Shared Memory status is plain text (no rich-text injection)')
-ok(gui.includes('Donate') && /PAGE_KEYS = \['chat', 'about'/.test(gui), 'About page with Donate is still there')
+ok(gui.includes("Why it's free") && !gui.includes('Donate') && /PAGE_KEYS = \['chat', 'about'/.test(gui), 'About page with the Why it is free line is still there, no Donate')
 ok(gui.includes('Security Lab') || rd('src/seclab.mjs').length > 0, 'Security Lab is still there')
 ok(!/AIME-Library/.test(rd('src/privmem.mjs')) && rd('src/privmem.mjs').includes("path.join(dataDir, 'private-memory')"), 'private memory files live only in AIME\'s data folder')
 console.log('aime_310: ' + n + ' checks passed')

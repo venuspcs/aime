@@ -10,9 +10,9 @@ labels = {'about': 'About', 'bots': 'Bots', 'hardware': 'Hardware', 'jobs': 'Job
 order = [labels[k] for k in keys[1:]]
 assert order == sorted(order), order
 assert "'Library': 'library'" in src
-assert "PAGE_KEYS.index('about')" in src, 'opens to About'
-assert "Version 2.8.7 (private test build)" in src and "UpdatePanel('2.8.7'" in src
-assert "_don_timer" in src and "addPermanentWidget(sb)" in src, 'flashing donations and status-bar Donate'
+assert "start_page = 'about' if first_run else 'chat'" in src, 'opens to About on first run only, Home after'
+assert "'Version ' + APP_VERSION" in src and "UpdatePanel(APP_VERSION" in src
+assert 'Donate' not in src and "Why it's free" in src and "addPermanentWidget(sb)" in src, 'status-bar Why it is free button, no Donate'
 from PyQt6.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
 import librarypage as lp

@@ -38,8 +38,8 @@ for name in names:
     css = theme.stylesheet(False, theme.theme_spec(j)); assert c['accent'] in css and c['panel'] in css and c['line'] in css, name
     # collapsible section headers
     hs = disclose.header_style(c)
-    for k in ('accent', 'panel', 'line', 'text', 'focus'): assert c[k] in hs, (name, k)
-    h = disclose.DisclosureHeader('Look', lambda: None); assert c['accent'] in h.styleSheet() and c['panel'] in h.styleSheet(), name
+    for k in ('accent', 'line', 'text'): assert c[k] in hs, (name, k)   # 3.4.0: section headers are plain headings on a transparent background
+    h = disclose.DisclosureHeader('Look', lambda: None); assert c['accent'] in h.styleSheet() and c['text'] in h.styleSheet() and 'background: transparent' in h.styleSheet(), name
     # orb
     o = OrbWidget(80); o.set_accent(c['accent'])
     assert o.base['speaking'] == theme.rgb(c['accent']) or name == 'Jarvis', name

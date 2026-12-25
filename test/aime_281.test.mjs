@@ -35,6 +35,6 @@ assert.throws(() => A.saveBot(file, { name: 'Scam Hunter' }), /starter bot/); as
 assert.throws(() => A.deleteBot(file, 'Scam Hunter'), /starter bots cannot be deleted/); assert.ok(A.deleteBot(file, b.id)); assert.equal(A.loadBots(file).length, 0)
 assert.match(A.customPrompt({ name: 'X', prompt: 'Be X.' }, 'hi', { data: '[1] a', notes: [] }), /Be X\.[\s\S]*ONLY the data[\s\S]*Request: hi/)
 const srv = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8')
-assert.match(srv, /version: '2\.8\.[1234567]'/); assert.ok(srv.includes("'/api/bots/delete'")); assert.match(srv, /for \(const m of list\.slice\(0, 3\)\)/)
+assert.match(srv, /version: APP_VERSION/); assert.ok(srv.includes("'/api/bots/delete'")); assert.match(srv, /for \(const m of list\.slice\(0, 3\)\)/)
 const bp = A.botPrompt('Scam Hunter', 'x', { data: '[1] X profile {"joined":"Wed May 28 14:45:17 +0000 2025"}', notes: [] }, new Date('2026-12-12T18:00:00')); assert.match(bp, /Today is Sat Dec 12 2026/); assert.match(bp, /about 18 months old/); assert.match(bp, /NOT by itself a scam sign/)
 fs.rmSync(dir, { recursive: true, force: true }); console.log('aime_281 ok')

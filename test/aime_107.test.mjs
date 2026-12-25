@@ -86,9 +86,9 @@ assert.doesNotMatch(audit, /T16:28:00Z/)
 assert.match(audit, /source="user"/)
 
 const server = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8')
-assert.match(server, /withMemory\(CHAT_SYSTEM, notes\)/)
+assert.match(server, /withMemory\(chatSystem\(\), notes\)/)   // 3.x: the chat system prompt comes from chatSystem()
 assert.match(server, /withMemory\(voiceSystem\(\), notes\)/)
-assert.match(server, /version: '2\.8\.[1234567]'/)
+assert.match(server, /version: APP_VERSION/)
 assert.match(server, /maxgb/)
 
 console.log('PASS aime 1.0.7')

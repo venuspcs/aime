@@ -67,6 +67,6 @@ const srv = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8
 for (const ep2 of ['/api/engine/pick', '/api/engine/hf', '/api/storage/optane', '/api/nomad/catalog', '/api/nomad/download']) assert.ok(srv.includes("'" + ep2 + "'"), ep2)
 assert.match(lc, /args\.push\('--api-key', this\.apiKey\)/, 'llama-server needs a key'); assert.match(srv, /apiKey: engine\.apiKey/)
 assert.match(srv, /system folders are not allowed/); assert.match(srv, /only GGUFs AIME downloaded/); assert.match(srv, /consent !== true/)
-assert.match(srv, /version: '2\.(7\.[01]|8\.[01234567])'/); assert.match(srv, /ROLES\.resolveRoleTarget\(runOn, task, peers\.list\(\)\)/)
+assert.match(srv, /version: APP_VERSION/); assert.match(srv, /ROLES\.resolveRoleTarget\(runOn, task, peers\.list\(\)\)/)
 fs.rmSync(dir, { recursive: true, force: true })
 console.log('aime_270 ok')

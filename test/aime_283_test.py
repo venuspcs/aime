@@ -130,5 +130,5 @@ i = dlg.tpl.findText('Scam Checker', __import__('PyQt6.QtCore', fromlist=['Qt'])
 v = dlg.value(); assert v['name'] == 'Scam Checker' and v['web'] is True and 'warning signs' in v['prompt'] and v['description']
 dlg.tpl.setCurrentIndex(dlg.tpl.findText('Homestead', __import__('PyQt6.QtCore', fromlist=['Qt']).Qt.MatchFlag.MatchStartsWith)); v = dlg.value(); assert v['name'] == 'Homestead Helper' and v['web'] is False
 ed = botspage.BotDialog(None, {'id': 'abc', 'name': 'Mine', 'prompt': 'p'}, []); assert ed.value()['name'] == 'Mine'   # editing never overwritten by examples
-src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert 'Version 2.8.7' in src
+src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read(); assert "'Version ' + APP_VERSION" in src
 print('aime_283_test ok')

@@ -474,6 +474,11 @@ class LocalAiPage(QWidget):
             prefer = tail.split(':', 1)[1] if has_quant else (r.get('quant') or '')
             repo = model.rsplit(':', 1)[0] if has_quant else model
             if has_quant and r.get('sizeGB'):
+                # Ask first, like every other download: nothing is queued until the user says Yes.
+                size = r.get('sizeGB')
+                if QMessageBox.question(self, 'AIME', 'Download %s (about %s GB) from Hugging Face? Nothing is downloaded until you say Yes.' % (model, size)) != QMessageBox.StandardButton.Yes:
+                    self._say('Download not started: %s' % model)
+                    continue
                 try:
                     aime_gui.http('POST', '/api/discover/pull', {'model': model, 'source': 'huggingface', 'confirm': True}, timeout=8)
                     self._say('Download queued (preferred %s): %s' % (prefer or 'GGUF', model))

@@ -70,5 +70,5 @@ const drm = Buffer.from(rec0); drm.writeUInt16BE(2, 12); fs.writeFileSync(mf, Bu
 // wiring
 const srv = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8'); const man2 = fs.readFileSync(new URL('../flatpak/io.github.venuspcs.AIME.yml', import.meta.url), 'utf8')
 for (const e of ['/api/paths', '/api/bots/run', '/api/hf/files', '/api/lanchat', '/api/hardware/boards', '/api/hardware/speed', '/api/hardware/repair', '/api/hardware/gpu', '/api/hardware/compute', '/api/ollama/status', '/api/ebooks/search', '/api/nomad/updates', '/api/cyberdeck/ask', '/api/library/book']) assert.ok(srv.includes("'" + e + "'"), e)
-assert.ok(!/AIME-Library:create|AIME-Projects:create/.test(man2), 'no folders made in home on launch'); assert.match(srv, /version: '2\.8\.[01234567]'/)
+assert.ok(!/AIME-Library:create|AIME-Projects:create/.test(man2), 'no folders made in home on launch'); assert.match(srv, /version: APP_VERSION/)
 fs.rmSync(dir, { recursive: true, force: true }); console.log('aime_280 ok')

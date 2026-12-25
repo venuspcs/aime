@@ -1150,7 +1150,7 @@ async function seclabRespond(b, res, sl) {
     if (!instruction) {
       const { model, notice } = await findModel()
       if (!model) return emit('Security Lab is active, but no local model is installed. Install one in Local AI > Models (turn on Unfiltered for an uncensored one).', 'security-lab')
-      return emit(notice + 'Security Lab is active. This chat stays in Security Lab until you type "exit security lab". What should I do next? For example: scan 192.168.12.0/24 for open services, or run a command directly: nmap -sn <your subnet>', model)
+      return emit(notice + 'Security Lab is active. This chat stays in Security Lab until you type "exit security lab". What should I do next? For example: scan <your subnet> for open services, or run a command directly: nmap -sn <your subnet>', model)
     }
     let tools = []
     try { tools = await SL.detectInstalledToolsAsync(A28.hostRunAsync) } catch { tools = [] }

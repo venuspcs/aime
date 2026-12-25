@@ -85,7 +85,7 @@ export function buildSystemPrompt(toolsAvail, uncensored) {
     s += '\n'
     // 2.9.4: there is no raw "ping" tool (it is not on the allowlist); steer host discovery to nmap -sn / fping.
     s += 'Host discovery / ping sweep: there is no raw "ping" tool here. '
-    if (names.includes('nmap')) s += 'For a ping sweep or live-host discovery use  RUN: nmap -sn <cidr>  (for example  RUN: nmap -sn 192.168.1.0/24 ). '
+    if (names.includes('nmap')) s += 'For a ping sweep or live-host discovery use  RUN: nmap -sn <cidr>  (for example  RUN: nmap -sn <your subnet> ). '
     if (names.includes('fping')) s += 'fping also works:  RUN: fping -a -g <cidr>  . '
     if (!names.includes('nmap') && !names.includes('fping')) s += 'Install the Test Suite (which provides nmap) before a sweep is possible. '
     s += '\n'

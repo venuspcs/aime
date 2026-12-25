@@ -83,8 +83,8 @@ const ws = await RS.webSearch('http://s', 'x', { fetchImpl: async () => ({ ok: t
 const here = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8')
 const srv = here('../src/server.mjs')
 for (const ep of ['/api/engine', '/api/engine/start', '/api/engine/stop', '/api/engine/cache', '/api/library/meaning', '/api/library/embed', '/api/zim/search', '/api/zim/article', '/api/research']) assert.ok(srv.includes("'" + ep + "'"), ep)
-assert.match(srv, /version: '2\.[678]\.[01234567]'/); assert.match(srv, /the llama.cpp engine is not running/); assert.match(srv, /if \(!zimFiles\(\)\.includes\(f\)\)/, 'ZIM reader only opens library ZIMs')
+assert.match(srv, /version: APP_VERSION/); assert.match(srv, /the llama.cpp engine is not running/); assert.match(srv, /if \(!zimFiles\(\)\.includes\(f\)\)/, 'ZIM reader only opens library ZIMs')
 const man = here('../flatpak/io.github.venuspcs.AIME.yml'); assert.match(man, /name: llama-cpp/); assert.match(man, /-DGGML_VULKAN=ON/); assert.match(man, /--filesystem=~\/\.ollama\/models:ro/)
-assert.ok(!man.split('\n').filter(l => /^\s*url:/.test(l)).some(l => /x86_64|amd64/.test(l)), 'no x86-only source URLs (ARM64 builds possible)')
+{ const lines = man.split('\n'); const bad = lines.filter((l, i) => /^\s*url:/.test(l) && /x86_64|amd64/.test(l) && !/only-arches: \[x86_64\]/.test(lines[i - 1] || '')); assert.deepEqual(bad, [], 'x86-only source URLs are limited to x86_64 with only-arches (ARM64 builds possible)'); assert.ok(lines.some(l => /only-arches: \[aarch64\]/.test(l)), 'aarch64 has its own source') }
 fs.rmSync(dir, { recursive: true, force: true })
 console.log('aime_260 ok')

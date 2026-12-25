@@ -36,3 +36,6 @@
 - Model dropdown minimum width 300 px so 'auto (router picks per task)' fits at 1024 and wider.
 - Settings and other pages: disclosure headers are plain headings with a small chevron; group boxes lose the border and fill; checkbox rows no longer stretch (wrapped labels capped to their real height).
 - Models empty state: Uninstall hidden while no models are installed; help text top aligned.
+## Stage 2: tests
+- Suite: 112 commands. With HOME=/home/box and a local fakeroot, 111 pass; smoke fails on the box only because the box has no swap (CPU-only guard refuses gpt-oss:20b). Re-run smoke where swap exists.
+- See final report for each cause.
