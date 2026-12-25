@@ -39,3 +39,13 @@
 ## Stage 2: tests
 - Suite: 112 commands. With the real home folder and a local fakeroot, 111 pass; smoke fails on the box only because the box has no swap (CPU-only guard refuses gpt-oss:20b). Re-run smoke where swap exists.
 - See final report for each cause.
+
+## Dec 25 later: narrow layout and suite rerun
+- Narrow windows: long checkbox, button and label text wraps; wide control rows stack; nested form rows wrap; long group titles shorten on narrow windows with the full title as tooltip; page margins drop to 8 px below 600 px.
+- Code on narrow windows wraps at spaces and punctuation, and keeps indentation. Code test passes at 1440/1280/768/375/320.
+- Model dropdown shows "auto (router picks per task)" at 1440, 1280, 1024, 768, 375 and 320. Sidebar voice labels no longer overlap at 768.
+- Status text on narrow windows is elided beside the Pages button instead of running under Why it's free.
+- Sweep at 1440, 1280, 768, 375 and 320, dark and light: no horizontal page scroll.
+- 200% text (1280) and 400% zoom (logical 320 at scale 4): no horizontal page scroll.
+- Suite rerun suite-340-c.txt: 109 pass, 3 fail. scrub failed only because PROGRESS.md named a home path; reworded, scrub passes. aime_chat fails because the box has about 6 GB free memory, so the router refuses the test models. smoke fails because the box has no swap.
+- Packages not built from the final commit. The Rig still has the 2c00ffd trial tree.
