@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QListWidget, QLis
 from . import cfg, kwin, theme
 from .captions import CaptionOverlay
 from .icons import IconButton
+from . import icons
 from .mini import MiniWindow, TITLE as MINI_TITLE
 from .orb import OrbWidget
 from .pages import MemoryPage, ModelsPage
@@ -31,7 +32,19 @@ class Shell(QWidget):
         # 3.4.0: brand row (small orb + name + state) instead of the large centered orb, which left an empty gap.
         brand = QHBoxLayout(); brand.setSpacing(12); brand.setContentsMargins(8, 0, 8, 8)
         self.orb = OrbWidget(40, j['orb']['style'], j['a11y']['reducedMotion']); self.orb.set_side(40); self.orb.setVisible(j['features']['orb'])
-        brand.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.logo = QLabel(); self.logo.setFixedSize(48, 48); self.logo.setAccessibleName('AIME logo')
+        try:
+            from PyQt6.QtGui import QPixmap
+            _lp = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'assets', 'io.github.venuspcs.AIME.png')
+            if not os.path.isfile(_lp):
+                _lp = '/app/lib/aime/assets/io.github.venuspcs.AIME.png'
+            _pm = QPixmap(_lp)
+            if not _pm.isNull():
+                self.logo.setPixmap(_pm.scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        except Exception:
+            pass
+        brand.addWidget(self.logo, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.orb.hide(); self.orb.setFixedSize(0, 0)
         bt = QVBoxLayout(); bt.setSpacing(0)
         t = QLabel('AIME'); t.setObjectName('h1'); bt.addWidget(t)
         self.state = QLabel('IDLE'); self.state.setObjectName('state'); bt.addWidget(self.state)
@@ -46,12 +59,18 @@ class Shell(QWidget):
         self.nav = QListWidget(); self.nav.setObjectName('nav'); self.nav.setFocusPolicy(Qt.FocusPolicy.StrongFocus); self.nav.setAccessibleName('AIME pages')
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         v.addWidget(self.nav, 1)
-        row = QHBoxLayout(); row.setSpacing(8)
+        row = QHBoxLayout(); row.setSpacing(4)
         self.b_mic = IconButton('mic', 'Microphone (push-to-talk / listening)', self, True, 40); self.b_spk = IconButton('speaker', "Mute AIME's voice (captions turn on automatically)", self, True, 40)
         self.b_stop = IconButton('stop', 'Stop talking now (Esc)', self, False, 40)
-        self.b_mini = IconButton('mini', 'Show / hide the mini window (F6)', self, False, 40); self.b_eye = IconButton('eye', 'Look at my screen (needs Screen vision on in Settings)', self, False, 40); self.b_eye.setVisible(bool(j['features']['vision'])); self.b_spk.setChecked(bool(j['voice']['muted']))
-        for b in (self.b_mic, self.b_stop, self.b_spk, self.b_eye, self.b_mini): row.addWidget(b)
-        row.addStretch(1); v.addLayout(row)
+        self.b_mini = IconButton('mini', 'Show / hide the mini window (F6)', self, False, 40); self.b_eye = IconButton('eye', 'Look at my screen (needs Screen vision on in Settings)', self, False, 40); self.b_eye.setVisible(True); self.b_spk.setChecked(bool(j['voice']['muted']))
+        for b, lab in ((self.b_mic, 'Mic'), (self.b_stop, 'Stop'), (self.b_spk, 'Voice'), (self.b_eye, 'Screen'), (self.b_mini, 'Mini')):
+            cell = QVBoxLayout(); cell.setSpacing(2); cell.setContentsMargins(0, 0, 0, 0)
+            cell.addWidget(b, 0, Qt.AlignmentFlag.AlignHCenter)
+            cap = QLabel(lab); cap.setObjectName('voiceCap'); cap.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            cap.setStyleSheet('font-size: 11px;')
+            cell.addWidget(cap)
+            row.addLayout(cell, 1)
+        v.addLayout(row)
         ver = ''
         try:
             import json as _json
@@ -67,10 +86,19 @@ class Shell(QWidget):
         for k, label in ORDER:
             w = pages.get(k)
             if w is None: continue
-            self.keys.append(k); self.stack.addWidget(w); self.nav.addItem('Home' if k == 'chat' else label.title())
+            self.keys.append(k); self.stack.addWidget(w); self.nav.addItem('Home' if k == 'chat' else ('Local AI' if k == 'tools' else label.title()))
+            try:
+                from PyQt6.QtCore import QSize as _QS
+                self.nav.setIconSize(_QS(18, 18))
+                self.nav.item(self.nav.count() - 1).setIcon(icons.nav_icon(k))
+            except Exception:
+                pass
             self.nav.item(self.nav.count() - 1).setToolTip(f'{label.title()}  (Ctrl+{len(self.keys)})')
             if k == 'chat' and len(self.keys) == 1:
                 lab = QListWidgetItem('PAGES'); lab.setFlags(Qt.ItemFlag.NoItemFlags); self.keys.append(SEP); self.nav.addItem(lab)
+                from PyQt6.QtGui import QFont, QColor, QBrush
+                f = QFont(); f.setPointSize(8); f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.2); f.setBold(True)
+                lab.setFont(f); lab.setForeground(QBrush(QColor('#a3b8b3')))
         self.nav.currentRowChanged.connect(lambda i: self.stack.setCurrentWidget(pages[self.keys[i]]) if i >= 0 and self.keys[i] != SEP else None)
         self.stack.currentChanged.connect(self._clip_pages)
         self.nav.setCurrentRow(0)
@@ -103,7 +131,7 @@ class Shell(QWidget):
         return 'chat' if k == SEP else k
 
     def set_badge(self, key, extra):
-        i = self.keys.index(key); self.nav.item(i).setText(dict(ORDER)[key] + extra)
+        i = self.keys.index(key); self.nav.item(i).setText(('Home' if key == 'chat' else ('Local AI' if key == 'tools' else dict(ORDER)[key].title())) + extra)
 
 
 class Runtime(QObject):

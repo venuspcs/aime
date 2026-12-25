@@ -109,6 +109,27 @@ def apply_chat_design(main, w, v, row):
     main.chat_title = title
     # Move New chat into the sidebar when the sidebar exists; the top-bar button stays for the tab layout.
     main.chat_page = w
+    # One composer panel: text on top, Rebuild from reference, hint and Send on the bottom row.
+    try:
+        frame = QFrame(); frame.setObjectName('composerPanel')
+        fv = QVBoxLayout(frame); fv.setContentsMargins(12, 8, 12, 8); fv.setSpacing(6)
+        row.removeWidget(main.inp); row.removeWidget(main.b_send); row.removeWidget(main.b_rebuild)
+        main.inp.setMaximumHeight(96); main.inp.setFrameShape(QFrame.Shape.NoFrame)
+        fv.addWidget(main.inp)
+        bottom = QHBoxLayout(); bottom.setSpacing(8)
+        main.b_rebuild.setMinimumHeight(36)
+        bottom.addWidget(main.b_rebuild)
+        bottom.addStretch(1)
+        hint = QLabel('Ctrl+Enter to send'); hint.setObjectName('composerHint'); bottom.addWidget(hint)
+        main.b_send.setMinimumHeight(40)
+        bottom.addWidget(main.b_send)
+        fv.addLayout(bottom)
+        idx = v.indexOf(row)
+        v.insertWidget(idx if idx >= 0 else v.count(), frame)
+        main.composer_panel = frame
+        main.inp.setPlaceholderText('Ask something or describe a coding task…')
+    except Exception:
+        pass
     main.info_rail = None
     sync_job_controls(main)
 

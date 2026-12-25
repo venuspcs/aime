@@ -19,3 +19,13 @@
 - Feature checklist and live tests.
 - Packages: flatpaks, MSI, ZIP, Store MSIX.
 - Update tests, security audit, screenshots jpg, signing.
+
+## Design review fixes (after review-notes-12-25-26.md)
+- Sidebar: real AIME logo, Home sentence case (badge code had reset it to HOME), Local AI, icon on every row, PAGES muted label, voice buttons labeled Mic/Stop/Voice/Screen/Mini, Screen button always shown (feature exists: look at my screen).
+- Chat: user bubble on the right, AIME name with logo and time, divider lines removed, code in a panel with a Code header.
+- Composer: one panel with text, Rebuild from reference, Ctrl+Enter hint, Send.
+- Dropdown chevrons from SVG.
+- Pages: header with title and one line, 24 px margin, empty states for Models and Library, Uninstall destructive and disabled with no selection, Peers numeric columns right aligned, Library search on its own row, resize grips restyled thin (resize feature kept).
+- release/ files restored from git (they were left out of the copy, not meant to be deleted).
+- Three flagged tests pass now: jarvis_gui_test.py, aime_200_test.py, aime_283_theme_test.py.
+- Rig: flatpak-builder runs in a Fedora container stored on Backup (aime-3.4/podman, SDK in aime-3.4/fp). Trial x86 build started from commit 2c00ffd, not final.

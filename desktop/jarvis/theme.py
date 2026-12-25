@@ -327,6 +327,15 @@ QMenu::item:selected {{ background: {t['primary_soft']}; color: {t['text']}; }}
 QTextBrowser {{ }}
 a {{ color: {t['info']}; }}
 QToolTip {{ background: {t['surface_raised']}; color: {t['text']}; border: 1px solid {t['border_strong']}; padding: 4px 8px; }}
+QFrame#composerPanel {{ background: {t['surface']}; border: 1px solid {t['border_strong']}; border-radius: 16px; }}
+QFrame#composerPanel QPlainTextEdit#composer {{ background: transparent; border: none; }}
+QLabel#composerHint, QLabel#voiceCap {{ color: {t['text_secondary']}; font-size: 12px; }}
+QWidget#sectionGrip {{ background: transparent; border: none; border-top: 1px solid {t['border']}; }}
+QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: top right; width: 28px; border: none; }}
+QComboBox::down-arrow {{ image: url({__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'icons34', 'chevron-light.svg' if t['mode']=='light' else 'chevron-dark.svg').replace(chr(92), '/')}); width: 12px; height: 8px; border: none; }}
+QPushButton[destructive="true"] {{ background: transparent; color: {t['danger']}; border: 1px solid {t['danger_border']}; }}
+QPushButton[destructive="true"]:disabled {{ color: {t['text_disabled']}; border-color: {t['border']}; background: transparent; }}
+QLabel#pageLead {{ color: {t['text_secondary']}; font-size: 14px; }}
 QFrame#planbar {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 12px; }}
 QTabWidget::pane {{ border: 1px solid {t['border']}; }}
 QTabBar::tab {{ background: {t['surface']}; color: {t['text']}; padding: 8px 12px; border: 1px solid {t['border']}; }}

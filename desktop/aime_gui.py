@@ -541,6 +541,10 @@ class Main(QMainWindow):
         except Exception: jarvis_on = True
         if jarvis_on: self.set_jarvis(True, persist=False, goto=start_page)
         import chatdesign; chatdesign.install_rail(self)
+        try:
+            import pagepolish; pagepolish.polish(self)
+        except Exception as _e:
+            print('pagepolish', _e)
         self.render()
         self.timer = QTimer(self); self.timer.timeout.connect(self.poll); self.timer.start(2000); QTimer.singleShot(100, self.poll)
         QTimer.singleShot(600, self.maybe_offer_setup)  # status hint only; it does not open a dialog or a password prompt
@@ -838,8 +842,17 @@ class Main(QMainWindow):
             return '**%s**' % who
         md = '\n\n---\n\n'.join(head(t) + '\n\n' + t['text'] for t in self.turns) or '_Ask a question or describe a coding task. AIME shows its model plan first, then runs the job with live progress._'
         try:
-            import chatmeasure
-            self.view.setHtml(chatmeasure.measure_html(md, self.view.font(), self.view.viewport().width()))
+            import chatmeasure, design34, os as _os
+            name = None
+            try:
+                name = ((self.jv.j if getattr(self, 'jv', None) else None) or {}).get('themeName')
+            except Exception:
+                name = None
+            tok = design34.tokens_for(name) or design34.DARK
+            logo = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'assets', 'io.github.venuspcs.AIME.png')
+            theme = dict(muted=tok['text_secondary'], code_bg=tok['code_bg'], border=tok['border'], head_bg=tok['surface_raised'],
+                         user_bg=tok['surface_raised'] if tok['mode'] == 'dark' else tok['primary_soft'], logo=logo if _os.path.isfile(logo) else '')
+            self.view.setHtml(chatmeasure.conversation_html(self.turns, self.view.font(), self.view.viewport().width(), theme))
         except Exception:
             self.view.setMarkdown(md)
         if at_end: bar.setValue(bar.maximum())

@@ -56,3 +56,45 @@ class IconButton(QAbstractButton):
             p.setPen(fp); p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 8, 8)
         p.end()
+
+
+def nav_icon(kind, color='#a3b8b3', size=18):
+    """Small line icon for a sidebar page row."""
+    from PyQt6.QtGui import QIcon, QPixmap
+    pm = QPixmap(size, size); pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor(color), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
+    s = size / 18.0
+    def L(x1, y1, x2, y2): p.drawLine(QPointF(x1 * s, y1 * s), QPointF(x2 * s, y2 * s))
+    if kind == 'chat':
+        p.drawRoundedRect(QRectF(2*s, 3*s, 14*s, 10*s), 2*s, 2*s); L(6, 13, 5, 16); L(5, 16, 9, 13)
+    elif kind == 'about':
+        p.drawEllipse(QRectF(2*s, 2*s, 14*s, 14*s)); L(9, 8, 9, 13); p.drawPoint(QPointF(9*s, 5.5*s))
+    elif kind == 'bots':
+        p.drawRoundedRect(QRectF(3*s, 6*s, 12*s, 9*s), 2*s, 2*s); L(9, 3, 9, 6); p.drawEllipse(QRectF(6*s, 9*s, 1.6*s, 1.6*s)); p.drawEllipse(QRectF(10.4*s, 9*s, 1.6*s, 1.6*s))
+    elif kind == 'hardware':
+        p.drawRect(QRectF(5*s, 5*s, 8*s, 8*s));
+        for k in (7, 11):
+            L(k, 2, k, 5); L(k, 13, k, 16); L(2, k, 5, k); L(13, k, 16, k)
+    elif kind == 'jobs':
+        for y in (5, 9, 13):
+            L(3, y, 4.5, y); L(7, y, 15, y)
+    elif kind == 'library':
+        p.drawRect(QRectF(3*s, 3*s, 4*s, 12*s)); p.drawRect(QRectF(8*s, 3*s, 3*s, 12*s)); L(13, 4, 15.5, 15)
+    elif kind == 'tools':
+        p.drawEllipse(QRectF(6*s, 2*s, 6*s, 6*s)); L(9, 8, 9, 16); L(5, 12, 13, 12)
+    elif kind == 'memory':
+        p.drawRoundedRect(QRectF(4*s, 2*s, 10*s, 14*s), 1.5*s, 1.5*s); L(7, 6, 12, 6); L(7, 9, 12, 9); L(7, 12, 10, 12)
+    elif kind == 'models':
+        p.drawEllipse(QRectF(3*s, 3*s, 12*s, 4*s)); L(3, 5, 3, 13); L(15, 5, 15, 13); p.drawArc(QRectF(3*s, 11*s, 12*s, 4*s), 180*16, 180*16)
+    elif kind == 'peers':
+        p.drawEllipse(QRectF(2*s, 6*s, 6*s, 6*s)); p.drawEllipse(QRectF(10*s, 6*s, 6*s, 6*s)); L(8, 9, 10, 9)
+    elif kind == 'projects':
+        p.drawRoundedRect(QRectF(2*s, 5*s, 14*s, 10*s), 1.5*s, 1.5*s); L(2, 5, 6, 3); L(6, 3, 9, 5)
+    elif kind == 'settings':
+        p.drawEllipse(QRectF(6*s, 6*s, 6*s, 6*s)); p.drawEllipse(QRectF(3*s, 3*s, 12*s, 12*s))
+    else:
+        p.drawEllipse(QRectF(4*s, 4*s, 10*s, 10*s))
+    p.end()
+    return QIcon(pm)
