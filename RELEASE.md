@@ -15,10 +15,10 @@ Free and open source.
   - `SHA256SUMS.sig` (Ed25519 signature of the checksums, checked by AIME's updater)
 
 ```
-f3732920b61c1fb38848db2a7ddb7592f50efc07db357e9fc81f33d69aacec60  AIME-3.4.0-x86_64.flatpak
-3d08a939754eb9aac544df60e0e89f2638be65c68ffdad65597c97f3183b435c  AIME-3.4.0-aarch64.flatpak
-bd3f1140da637bae92420ca65fc2c8023ef2078644c833cf409482bdd4b5eb3b  AIME-3.4.0-win-x64.msi
-e337c470e08e7c1e14fc3a00ffa9c69655e915549cd0a38293b8c383cf3041db  AIME-3.4.0-win-x64.zip
+aceac4a18a7ad587c6273087d5639dd61e55cfaeb28b1400e113279b41c0f921  AIME-3.4.0-x86_64.flatpak
+93a75fb04b61585b6f1ba7629934112241a06971c9544b087d22572e906648a8  AIME-3.4.0-aarch64.flatpak
+660c80c247a5761bc84565fc16c63634a6956fab74192395867f443c6425092b  AIME-3.4.0-win-x64.msi
+1559088d96dc72d57f6e877a31cdbc532184bb817c17901fd7ecd7d7f71c4ad1  AIME-3.4.0-win-x64.zip
 ```
 
 ## Install

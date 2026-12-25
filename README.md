@@ -12,8 +12,8 @@ Built by a disabled Navy veteran. Free and open source.
 
 | | |
 | --- | --- |
-| ![AIME Home: chat, start a project, or talk to her](docs/screenshots/aime-home.jpg) | ![A real answer from a local model](docs/screenshots/aime-chat-answer.jpg) |
-| **Home.** Chat, start a project, or talk to her. | **A real answer.** Asked and answered on a local model. |
+| ![AIME 3.4.0 Home in the dark theme: sidebar, chat box and the info panel](docs/screenshots/aime-home.jpg) | ![AIME 3.4.0 Home in the light theme](docs/screenshots/aime-chat-answer.jpg) |
+| **Home, dark theme.** The sidebar holds Home and every page, and the info panel shows this computer, the project, installed models and memory notes. | **Home, light theme.** AIME follows the system setting, and Settings can pin AIME Dark or AIME Light. |
 | ![A coding job at work](docs/screenshots/aime-coding-job.jpg) | ![The model database](docs/screenshots/aime-model-database.jpg) |
 | **A coding job.** The job log shows each step. | **Model database.** Search, filter by what fits, download after you confirm. |
 | ![Memory notes](docs/screenshots/aime-memory.jpg) | ![Linked computers](docs/screenshots/aime-peers.jpg) |

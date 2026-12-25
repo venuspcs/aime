@@ -16,7 +16,7 @@ CHECK THE DOWNLOAD
 
 USING AIME
   Open AIME from the Desktop or Start Menu. It is the same native desktop app as on Linux: About and
-  Donate, Home chat, Bots, Hardware, Jobs, Library, Local AI, Memory, Models, Peers, Projects and
+  Why it's free (https://www.veteranprepper.org/p/why-its-free.html), Home chat, Bots, Hardware, Jobs, Library, Local AI, Memory, Models, Peers, Projects and
   Settings (voice, JARVIS mode, Private Shared Memory, off by default). The AIME service listens on
   127.0.0.1 only and needs a per-user sign-in token; closing the window stops it.
   For local models install Ollama for your user:  winget install --id Ollama.Ollama --scope user
