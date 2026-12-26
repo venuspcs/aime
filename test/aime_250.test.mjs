@@ -76,7 +76,7 @@ const here = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8')
 const srv = here('../src/server.mjs')
 for (const ep of ['/api/library', '/api/library/scan', '/api/library/roots', '/api/storage', '/api/storage/plan', '/api/cache/clear', '/api/capabilities', '/api/roles']) assert.ok(srv.includes("'" + ep + "'"), ep)
 assert.match(srv, /version: APP_VERSION/); assert.match(srv, /withLibrary\(withMemory\(chatSystem\(\), notes\), libBlock\)/)
-assert.ok(['2.5.0','2.6.0','2.6.1','2.7.0','2.7.1','2.8.0','2.8.1','2.8.3','2.8.4','2.8.5','2.8.6','2.9.3','2.9.4','2.9.5','2.9.6','3.0.0','3.0.1','3.0.2','3.1.0','3.2.0','3.2.1','3.2.2','3.2.3','3.3.0','3.4.0'].includes(JSON.parse(here('../package.json')).version))
+assert.ok(['2.5.0','2.6.0','2.6.1','2.7.0','2.7.1','2.8.0','2.8.1','2.8.3','2.8.4','2.8.5','2.8.6','2.9.3','2.9.4','2.9.5','2.9.6','3.0.0','3.0.1','3.0.2','3.1.0','3.2.0','3.2.1','3.2.2','3.2.3','3.3.0','3.4.0','3.5.0'].includes(JSON.parse(here('../package.json')).version))
 const man = here('../flatpak/io.github.venuspcs.AIME.yml'); assert.match(man, /--filesystem=\/library:ro/); assert.ok(!/--filesystem=\/library(:rw)?\s*$/m.test(man), 'library is read-only')
 assert.ok(!/--filesystem=(host|home)(\s|$)/m.test(man), 'no host/home access')
 { const lines = man.split('\n'); assert.ok(!lines.some((l, i) => /^\s*url:/.test(l) && /x86_64|amd64/.test(l) && !/only-arches: \[x86_64\]/.test(lines[i - 1] || '')), 'manifest has no x86-only sources (ARM64 builds possible)') }

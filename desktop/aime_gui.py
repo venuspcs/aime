@@ -38,7 +38,7 @@ def app_version():
                 return v
         except (OSError, ValueError, AttributeError):
             pass
-    return '3.4.0'
+    return '3.5.0'
 
 
 APP_VERSION = app_version()
@@ -55,7 +55,7 @@ CONFIG = os.path.join(config_dir(), 'config.json')
 def in_flatpak():
     return os.path.exists('/.flatpak-info') or os.environ.get('AIME_FLATPAK') == '1'
 AUTO = '🧭 auto (router picks per task)'
-PAGE_KEYS = ['chat', 'about', 'bots', 'hardware', 'jobs', 'library', 'tools', 'peers', 'projects', 'settings']   # 2.0: Home, then A-Z by label   # normal tab order; JARVIS Mode adds Models and Memory
+PAGE_KEYS = ['chat', 'about', 'bots', 'code', 'hardware', 'jobs', 'library', 'tools', 'peers', 'projects', 'settings']   # 2.0: Home, then A-Z by label   # normal tab order; JARVIS Mode adds Models and Memory
 
 
 # ---------------------------------------------------------------- plumbing
@@ -501,7 +501,10 @@ class RootDialog(QDialog):
 # ---------------------------------------------------------------- main window
 class Main(QMainWindow):
     def __init__(self):
-        super().__init__(); self.setWindowTitle('AIME'); self.resize(1100, 760)
+        super().__init__(); self.setWindowTitle('AIME')
+        # 3.5.0 private: default launch size is about 30% larger than 1100x760, so the Home header,
+        # About updates and Local AI filters fit without overlapping or clipping.
+        self.resize(*self.default_launch_size())
         try:
             from local_ai.install import migrate_shadowed_host_config
             migrate_shadowed_host_config()
@@ -523,7 +526,7 @@ class Main(QMainWindow):
         self.tabs = QTabWidget(); self.setCentralWidget(self.tabs)
         self.tray = None; self.jv = None
         self._pending_tabs = {}
-        self.build_chat(); self.build_projects(); self.build_jobs(); self.build_peers(); self.build_bots(); self.build_hardware(); self.build_library(); self.build_tools(); self.build_settings(); self.build_about()
+        self.build_chat(); self.build_projects(); self.build_jobs(); self.build_peers(); self.build_bots(); self.build_hardware(); self.build_library(); self.build_tools(); self.build_code(); self.build_settings(); self.build_about()
         self._order_tabs()
         import copyable; copyable.install(self)   # 2.8.0: copyable tables, lists and labels
         QTimer.singleShot(1500, self.first_run_paths)
@@ -549,6 +552,18 @@ class Main(QMainWindow):
         self.timer = QTimer(self); self.timer.timeout.connect(self.poll); self.timer.start(2000); QTimer.singleShot(100, self.poll)
         QTimer.singleShot(600, self.maybe_offer_setup)  # status hint only; it does not open a dialog or a password prompt
         if os.environ.get('AIME_GUI_SCRIPT') and dev_tree(): QTimer.singleShot(2500, lambda: self.run_script(json.loads(os.environ['AIME_GUI_SCRIPT'])))   # test hook: drive the UI
+
+    def default_launch_size(self):
+        """3.5.0 private: 1430x988 (1100x760 plus about 30%), shrunk only if the screen is smaller."""
+        want_w, want_h = 1430, 988
+        try:
+            scr = self.screen() or QApplication.primaryScreen()
+            avail = scr.availableGeometry()
+            want_w = min(want_w, max(640, avail.width() - 40))
+            want_h = min(want_h, max(480, avail.height() - 60))
+        except Exception:
+            pass
+        return want_w, want_h
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -641,7 +656,10 @@ class Main(QMainWindow):
 
     # ---- chat
     def build_chat(self):
-        w = QWidget(); v = QVBoxLayout(w); top = QHBoxLayout()
+        w = QWidget(); v = QVBoxLayout(w)
+        from flowlayout import FlowLayout, make_wrapping
+        top = FlowLayout(spacing=8)   # 3.5.0 private: wraps instead of overlapping at small widths
+        self.chat_top = top
         self.l_proj = QLabel('Project'); top.addWidget(self.l_proj); self.c_proj = QComboBox(); self.c_proj.setMinimumWidth(160); top.addWidget(self.c_proj)
         self.l_model = QLabel('Model'); top.addWidget(self.l_model); self.c_model = QComboBox(); self.c_model.setMinimumWidth(280); top.addWidget(self.c_model)
         self.c_newproj = QPushButton('New project…'); top.addWidget(self.c_newproj); top.addStretch(1)
@@ -1370,12 +1388,18 @@ class Main(QMainWindow):
 
     def _order_tabs(self):
         # 2.0: Home (Chat) first, then every other tab A-Z. Hidden tabs leave no gap because the tab bar only lists real tabs.
-        label_key = {'Chat': 'chat', 'About': 'about', 'Bots': 'bots', 'Hardware': 'hardware', 'Jobs': 'jobs', 'Library': 'library', 'Local AI': 'tools', 'Peers': 'peers', 'Projects': 'projects', 'Settings': 'settings'}
+        label_key = {'Chat': 'chat', 'About': 'about', 'Bots': 'bots', 'Code': 'code', 'Hardware': 'hardware', 'Jobs': 'jobs', 'Library': 'library', 'Local AI': 'tools', 'Peers': 'peers', 'Projects': 'projects', 'Settings': 'settings'}
         pages = [(self.tabs.tabText(i), self.tabs.widget(i)) for i in range(self.tabs.count())]
         self.tabs.clear()
         for key in PAGE_KEYS:
             for text, w in pages:
                 if label_key.get(text) == key: self.tabs.addTab(w, 'Home' if key == 'chat' else text)
+
+    def build_code(self):
+        # 3.5.0 (private): Grok Build coding agent on local models.
+        from grokbuildpage import GrokBuildPage
+        self.code_page = GrokBuildPage(self, http, bg)
+        self.tabs.addTab(self.code_page, 'Code')
 
     def build_library(self):
         from librarypage import LibraryPage   # 2.5.0: Offline Library (Project Nomad inside AIME)
@@ -1429,7 +1453,9 @@ class Main(QMainWindow):
         self.update_panel = UpdatePanel(APP_VERSION, w)
         v.addWidget(self.update_panel)
         v.addStretch(1)
-        self.tabs.addTab(w, 'About')
+        # 3.5.0 private: scroll instead of squeezing the Updates controls on top of each other.
+        self.about_scroll = scroll_vertical(w)
+        self.tabs.addTab(self.about_scroll, 'About')
 
     # ---- settings
     def build_settings(self):

@@ -76,7 +76,7 @@ gui = open(os.path.join(root, 'desktop', 'aime_gui.py')).read()
 ok('(on when two or more are paired' not in gui, 'the old load-balancing wording is gone')
 ok('when two or more are paired' in gui, 'the load-balancing wording says when two or more are paired')
 ok("'Version ' + APP_VERSION" in gui, 'About shows the version from package.json')
-ok(json.load(open(os.path.join(root, 'package.json')))['version'] == '3.4.0', 'package version is 3.4.0')
+ok(json.load(open(os.path.join(root, 'package.json')))['version'] == '3.5.0', 'package version is 3.5.0')
 ok("version: APP_VERSION" in open(os.path.join(root, 'src', 'server.mjs')).read(), 'the service reports the version from package.json')
 
 j = cfg.load()

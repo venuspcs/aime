@@ -162,6 +162,11 @@ modules:
       - rm -rf /app/lib/aime/desktop/__pycache__ /app/lib/aime/desktop/jarvis/__pycache__ /app/lib/aime/assets/aime-icon-source.jpg /app/lib/aime/assets/make-icons.py
       - cd /app/lib/aime && PATH=/app/node/bin:$PATH npm ci --omit=dev --no-audit --no-fund --ignore-scripts
       - test -x /app/lib/aime/node_modules/.bin/dsh
+      # 3.5.0 (private): Grok Build coding agent (Apache 2.0), built from xai-org/grok-build.
+      - install -Dm755 bin/grok-build /app/bin/grok-build
+      - install -Dm644 licenses/grok-build/LICENSE -t /app/share/licenses/grok-build
+      - install -Dm644 licenses/grok-build/THIRD-PARTY-NOTICES.gz -t /app/share/licenses/grok-build
+      - /app/bin/grok-build --version
       - test -x /app/lib/aime/node_modules/.bin/rea
       - /app/lib/aime/node_modules/.bin/dsh --version
       - /app/lib/aime/node_modules/.bin/rea --version || /app/lib/aime/node_modules/.bin/rea --help

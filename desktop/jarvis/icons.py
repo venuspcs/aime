@@ -77,6 +77,8 @@ def nav_icon(kind, color='#a3b8b3', size=18):
         p.drawRect(QRectF(5*s, 5*s, 8*s, 8*s));
         for k in (7, 11):
             L(k, 2, k, 5); L(k, 13, k, 16); L(2, k, 5, k); L(13, k, 16, k)
+    elif kind == 'code':
+        L(7, 4, 3, 9); L(3, 9, 7, 14); L(11, 4, 15, 9); L(15, 9, 11, 14)
     elif kind == 'jobs':
         for y in (5, 9, 13):
             L(3, y, 4.5, y); L(7, y, 15, y)

@@ -18,6 +18,7 @@ import * as catalog from './catalog.mjs'; import { post, trackAbort, abortTracke
 import { planWork, fallbackToLocal } from './balance.mjs'
 import * as H from './hardware.mjs'
 import { buildId } from './buildid.mjs'
+import { GrokBuildRuns } from './grokbuild.mjs'
 // 3.2.1: the one app version, read from package.json so every endpoint reports the released version.
 const APP_VERSION = (() => { try { const v = String(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '').trim(); return /^\d+\.\d+\.\d+/.test(v) ? v : '3.3.0' } catch { return '3.3.0' } })()
 import { loadSessionToken, bearerMatches, tokenEquals, cookieValue, newJobToken } from './apitoken.mjs'
@@ -41,6 +42,7 @@ import { rememberIntent, aboutUser } from './memtext.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const IS_WIN = process.platform === 'win32'   // 3.1.0: native Windows build. Every Windows-only path below checks this.
 const cfg = loadGlobal()
+const grokRuns = new GrokBuildRuns({ dataDir: DATA_DIR, port: cfg.listen.port, token: () => sessionToken(), projectsRoot: null, resolveProject: name => projectDir(name), agentModelId: m => agentModelId(m) })
 // 3.1.0: Private Shared Memory. Makes no network call until the user turns it on in Settings and signs in to their AIME Sync Account.
 const PM = createPrivMem({ cfg, nodeName: cfg.nodeName })
 // 3.1.0 upgrade: 3.0.x kept a third-party cloud-memory API key and a plaintext outbox of chats for it. AIME no longer uses that
@@ -1836,6 +1838,19 @@ async function handle(req, res, surface) {
     }
     if (p === '/api/deps') { const s = await deps.check(cfg); return send(res, 200, { status: s, plan: deps.plan(s) }) }
     if (p === '/api/deps/install' && req.method === 'POST') { const b = await body(req); const st = (deps.plan(await deps.check(cfg))).find(x => x.cmd === b.step?.cmd); if (!st) return send(res, 400, { error: 'unknown step: only steps from /api/deps are accepted' }); return send(res, 200, await deps.install(st, b.consent === true)) }
+    // 3.5.0 (private): Grok Build coding agent on AIME's local models, sandboxed to the chosen project.
+    if (p === '/api/grokbuild' && req.method === 'GET') return send(res, 200, { ...grokRuns.info(), runs: grokRuns.list() })
+    if (p === '/api/grokbuild/start' && req.method === 'POST') {
+      const b = await body(req)
+      try {
+        let model = b.model && b.model.model ? b.model : null
+        if (!model) { try { model = loadProject(projectDir(String(b.project || '')), cfg).model } catch { model = null } }
+        if (!model || !model.model || model.provider === 'auto') { const all = (await router.allModels()).filter(m => !String(m.provider).startsWith('peer:')); model = all[0] || cfg.defaultModel }
+        return send(res, 200, await grokRuns.start({ project: b.project, task: b.task, model }))
+      } catch (e) { return send(res, 400, { error: String(e.message || e) }) }
+    }
+    if (p === '/api/grokbuild/run' && req.method === 'GET') { const r = grokRuns.get(String(url.searchParams.get('id') || ''), Number(url.searchParams.get('since') || 0)); return r ? send(res, 200, r) : send(res, 404, { error: 'no such run' }) }
+    if (p === '/api/grokbuild/cancel' && req.method === 'POST') { const b = await body(req); const r = grokRuns.cancel(String(b.id || '')); return r ? send(res, 200, r) : send(res, 404, { error: 'no such run' }) }
     if (p === '/api/projects' && req.method === 'GET') return send(res, 200, listProjects())
     if (p === '/api/projects' && req.method === 'POST') {
       const b = await body(req); const dir = projectDir(b.name); initProject(dir, b.model || cfg.defaultModel)

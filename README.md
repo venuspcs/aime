@@ -4,7 +4,7 @@
 
 Built by a disabled Navy veteran. Free and open source.
 
-**Current version: AIME 3.4.0** (December 25, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
+**Current version: AIME 3.5.0** (December 25, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
 
 [Download AIME 3.4.0](https://github.com/venuspcs/aime/releases/tag/v3.4.0) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 

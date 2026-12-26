@@ -128,7 +128,7 @@ ok('parts.query' in api, 'the local socket keeps the query string')
 gui = open(os.path.join(os.path.dirname(__file__), '..', 'desktop', 'aime_gui.py')).read()
 ok("'Version ' + APP_VERSION" in gui and 'Rebuild from reference' in gui and 'Last seen' in gui and 'UpdatePanel' in gui, 'About, chat, jobs, and peers show the 2.8.4 controls')
 ok("version: APP_VERSION" in open(os.path.join(os.path.dirname(__file__), '..', 'src', 'server.mjs')).read(), 'the service reports the version from package.json')
-ok(json.load(open(os.path.join(os.path.dirname(__file__), '..', 'package.json')))['version'] == '3.4.0', 'package version is 3.4.0')
+ok(json.load(open(os.path.join(os.path.dirname(__file__), '..', 'package.json')))['version'] == '3.5.0', 'package version is 3.5.0')
 
 print('PASS aime 1.0.7' if not fails else 'FAIL aime 1.0.7')
 sys.exit(1 if fails else 0)

@@ -7,6 +7,7 @@ LEADS = {
     'about': 'What AIME is, which version runs here, and where to read why it is free.',
     'bots': 'Bots AIME can talk to on this computer.',
     'hardware': 'The processor, memory, graphics and drives AIME sees on this computer.',
+    'code': 'Grok Build coding agent on local models, working only inside the project you pick.',
     'jobs': 'Coding jobs, with live progress and the log for the selected job.',
     'library': 'Music, videos, ebooks, ZIM libraries, notes and maps stored on this computer.',
     'tools': 'Local models and tools installed on this computer.',
@@ -17,7 +18,7 @@ LEADS = {
     'settings': 'Look, voice, storage, updates and the local service.',
 }
 TITLES = {
-    'about': 'About', 'bots': 'Bots', 'hardware': 'Hardware', 'jobs': 'Jobs', 'library': 'Library',
+    'about': 'About', 'bots': 'Bots', 'code': 'Code', 'hardware': 'Hardware', 'jobs': 'Jobs', 'library': 'Library',
     'tools': 'Local AI', 'memory': 'Memory', 'models': 'Models', 'peers': 'Peers', 'projects': 'Projects',
     'settings': 'Settings',
 }

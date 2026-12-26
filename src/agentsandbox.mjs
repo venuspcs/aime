@@ -14,10 +14,14 @@ export function inFlatpak() {
 }
 
 // Portal sub-sandbox. Never --host, and no allow-dbus, so the session bus stays out.
-export function portalSandboxArgv(cmd, args, { projectDir, socketPath, homeDir } = {}) {
+export function portalSandboxArgv(cmd, args, { projectDir, socketPath, homeDir, home, grokHome } = {}) {
   const bin = fs.existsSync('/usr/bin/flatpak-spawn') ? '/usr/bin/flatpak-spawn' : 'flatpak-spawn'
   // PATH only. Secrets go through a 0600 file, not --env, so they stay off the command line.
   const argv = [bin, '--sandbox', '--no-network', '--env=PATH=/app/node/bin:/app/bin:/usr/bin']
+  // The portal sandbox starts from the desktop session environment, so HOME and GROK_HOME set by the
+  // caller never arrive unless they are passed with --env. Without this Grok Build reads ~/.grok and asks to sign in.
+  if (home) argv.push('--env=HOME=' + home)
+  if (grokHome) argv.push('--env=GROK_HOME=' + grokHome)
   if (projectDir) argv.push(`--sandbox-expose-path=${projectDir}`, `--directory=${projectDir}`)
   if (socketPath) argv.push(`--sandbox-expose-path=${socketPath}`)
   if (homeDir) argv.push(`--sandbox-expose-path=${homeDir}`)

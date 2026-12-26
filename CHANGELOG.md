@@ -4,6 +4,10 @@ AIME started inside the [Cyberdeck OS repository](https://github.com/venuspcs/cy
 
 This history is taken from the published GitHub releases, the AIME changelog and overview in cyberdeck-os, and the commit history of the 3.0.0 build. Where the records are thin, the entry says so.
 
+## 3.5.0 (2026-12-26)
+
+- **Code page:** Grok Build, the open-source coding agent from xai-org/grok-build (Apache 2.0), runs inside AIME on AIME's own local models. It stays offline, works only inside the project folder you pick, and shows streaming output, tool calls and file changes. Stop ends a run.
+
 ## 3.4.0 (2026-12-25)
 
 - **Redesigned window:** a sidebar with Home and every page, a right info panel on Home with this computer, the project, installed models and memory notes, and cards with clear spacing.

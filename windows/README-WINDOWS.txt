@@ -1,4 +1,4 @@
-AIME 3.4.0 for Windows (x64) - the offline AI super-agent
+AIME 3.5.0 for Windows (x64) - the offline AI super-agent
 ==========================================================
 
 INSTALL (recommended)

@@ -215,7 +215,7 @@ def pages_button(main):
         b = QToolButton(); b.setText('Pages'); b.setMinimumWidth(64); b.setToolTip('Open a page'); b.setAccessibleName('Pages')
         b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(b)
-        labels = [('chat', 'Home'), ('about', 'About'), ('bots', 'Bots'), ('hardware', 'Hardware'), ('jobs', 'Jobs'), ('library', 'Library'), ('tools', 'Local AI'), ('memory', 'Memory'), ('models', 'Models'), ('peers', 'Peers'), ('projects', 'Projects'), ('settings', 'Settings')]
+        labels = [('chat', 'Home'), ('about', 'About'), ('bots', 'Bots'), ('code', 'Code'), ('hardware', 'Hardware'), ('jobs', 'Jobs'), ('library', 'Library'), ('tools', 'Local AI'), ('memory', 'Memory'), ('models', 'Models'), ('peers', 'Peers'), ('projects', 'Projects'), ('settings', 'Settings')]
         for key, label in labels:
             act = menu.addAction(label)
             act.triggered.connect(lambda _=False, k=key: main.goto(k))

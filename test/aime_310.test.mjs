@@ -4,10 +4,10 @@ import fs from 'node:fs'; import path from 'node:path'; import assert from 'node
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..')
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8')
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('ok  ', m) }
-ok(JSON.parse(rd('package.json')).version === '3.4.0', 'package version is 3.4.0')
+ok(JSON.parse(rd('package.json')).version === '3.5.0', 'package version is 3.5.0')
 const srv = rd('src/server.mjs'), gui = rd('desktop/aime_gui.py')
 ok(srv.includes('version: APP_VERSION') && gui.includes("'Version ' + APP_VERSION") && rd('src/aime28.mjs').includes('AIME/${AIME_UA_VERSION}'), 'service, About and user agent read the version from package.json')
-ok(rd('flatpak/io.github.venuspcs.AIME.metainfo.xml').includes('<release version="3.4.0"'), 'metainfo has the 3.4.0 release')
+ok(rd('flatpak/io.github.venuspcs.AIME.metainfo.xml').includes('<release version="3.5.0"'), 'metainfo has the 3.5.0 release')
 // no API-key-style strings of the old cloud memory service anywhere in the tree
 const files = execFileSync('git', ['-C', root, 'ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\n').filter(Boolean)
 const keyish = new RegExp('mk' + 'o_')

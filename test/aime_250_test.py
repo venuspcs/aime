@@ -6,7 +6,7 @@ src = open(os.path.join(HERE, '..', 'desktop', 'aime_gui.py')).read()
 keys = re.search(r"PAGE_KEYS = (\[[^\]]*\])", src).group(1)
 keys = eval(keys)
 assert keys[0] == 'chat' and 'library' in keys
-labels = {'about': 'About', 'bots': 'Bots', 'hardware': 'Hardware', 'jobs': 'Jobs', 'library': 'Library', 'tools': 'Local AI', 'peers': 'Peers', 'projects': 'Projects', 'settings': 'Settings'}
+labels = {'about': 'About', 'bots': 'Bots', 'code': 'Code', 'hardware': 'Hardware', 'jobs': 'Jobs', 'library': 'Library', 'tools': 'Local AI', 'peers': 'Peers', 'projects': 'Projects', 'settings': 'Settings'}
 order = [labels[k] for k in keys[1:]]
 assert order == sorted(order), order
 assert "'Library': 'library'" in src

@@ -16,7 +16,7 @@ from .pages import MemoryPage, ModelsPage
 from .text import speakable, spoken_summary, STOP_WORDS
 from .voice import deps as vdeps
 
-ORDER = [('chat', 'HOME'), ('about', 'ABOUT'), ('bots', 'BOTS'), ('hardware', 'HARDWARE'), ('jobs', 'JOBS'), ('library', 'LIBRARY'), ('tools', 'LOCAL AI'), ('memory', 'MEMORY'), ('models', 'MODELS'), ('peers', 'PEERS'), ('projects', 'PROJECTS'), ('settings', 'SETTINGS')]   # 2.0: Home, divider, then A-Z
+ORDER = [('chat', 'HOME'), ('about', 'ABOUT'), ('bots', 'BOTS'), ('code', 'CODE'), ('hardware', 'HARDWARE'), ('jobs', 'JOBS'), ('library', 'LIBRARY'), ('tools', 'LOCAL AI'), ('memory', 'MEMORY'), ('models', 'MODELS'), ('peers', 'PEERS'), ('projects', 'PROJECTS'), ('settings', 'SETTINGS')]   # 2.0: Home, divider, then A-Z
 SEP = '__divider__'
 
 

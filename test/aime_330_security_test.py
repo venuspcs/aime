@@ -154,7 +154,7 @@ print('PASS First-Run About Persistence: opens About on first run, Home on all s
 
 # === 6. Single-Source-of-Truth Version 3.3.0 Sync ===
 pkg_ver = json.load(open(os.path.join(ROOT, 'package.json'), encoding='utf-8'))['version']
-assert pkg_ver == '3.4.0', pkg_ver
+assert pkg_ver == '3.5.0', pkg_ver
 assert aime_gui.APP_VERSION == pkg_ver, aime_gui.APP_VERSION
 readme = open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
 assert ('Current version: AIME ' + pkg_ver) in readme

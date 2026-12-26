@@ -146,6 +146,8 @@ export function startUnixProxy(socketPath, port) {
   const server = net.createServer(client => {
     pipeAllowed(client, () => net.connect(port, '127.0.0.1'))
   })
+  // A listen failure (for example a socket path over the 107-byte Unix limit) is reported, not left uncaught.
+  server.on('error', e => { try { console.error('llm bridge socket: ' + (e.code || e.message)) } catch {} })
   server.listen(socketPath)
   return server
 }

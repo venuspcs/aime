@@ -227,7 +227,8 @@ class LocalAiPage(QWidget):
         from PyQt6.QtWidgets import QLineEdit as _QLineEdit
         self.tool_filter = _QLineEdit(); self.tool_filter.setPlaceholderText('Search tools (e.g. code)'); self.tool_filter.setClearButtonEnabled(True)
         self.tool_filter.textChanged.connect(lambda _t: self._apply_tool_filter())
-        boxes = QHBoxLayout(); boxes.addWidget(self.tool_show_installed); boxes.addWidget(self.third_party); boxes.addWidget(self.tool_filter, 1)
+        from flowlayout import FlowLayout
+        boxes = FlowLayout(spacing=8); boxes.addWidget(self.tool_show_installed); boxes.addWidget(self.third_party); self.tool_filter.setMinimumWidth(220); boxes.addWidget(self.tool_filter)
         cv.addLayout(boxes)
         self.catalog_status = QLabel('')
         self.catalog_status.setWordWrap(True)
@@ -245,7 +246,8 @@ class LocalAiPage(QWidget):
         apply_columns(self.table, 'tools.catalog')
         self.catalog_section = VerticalSection('tools.catalog', self.table, 220, label='Available tools')
         cv.addWidget(self.catalog_section)
-        row = QHBoxLayout()
+        from flowlayout import FlowLayout
+        row = FlowLayout(spacing=8)   # 3.5.0 private: wraps instead of forcing the page wider than the window
         self.b_refresh = QPushButton('Refresh hardware')
         self.b_search_third = QPushButton('Search 3rd party sources')
         self.b_license = QPushButton('Read license of selected row')
@@ -265,9 +267,11 @@ class LocalAiPage(QWidget):
         self.database_box = db
         dv = QVBoxLayout(db)
         dv.addWidget(QLabel('Search the live Ollama library and Hugging Face GGUF models. The list is saved on this computer and still opens with no connection. Nothing is downloaded until you confirm.'))
-        filters = QHBoxLayout()
+        from flowlayout import FlowLayout
+        filters = FlowLayout(spacing=8)   # 3.5.0 private: wraps onto a second line instead of clipping
         self.model_q = QLineEdit()
         self.model_q.setPlaceholderText('Search models, or leave blank to browse')
+        self.model_q.setMinimumWidth(220)   # 3.5.0 private: never crushed to "Sear..."
         self.model_task = QComboBox()
         self.model_task.addItems(['any', 'code', 'chat', 'reason', 'vision'])
         self.model_size = QComboBox()
@@ -285,7 +289,7 @@ class LocalAiPage(QWidget):
         self.model_show_installed.toggled.connect(lambda _on: self._paint_model_rows())
         self.b_model_search = QPushButton('Search')
         self.b_model_search.clicked.connect(self.find_models)
-        filters.addWidget(self.model_q, 1)
+        filters.addWidget(self.model_q)
         filters.addWidget(self.model_task)
         filters.addWidget(self.model_size)
         filters.addWidget(self.model_fit)
@@ -339,7 +343,7 @@ class LocalAiPage(QWidget):
         sections.setMinimumWidth(0)
         for box in (self.installed_box, self.tools_box, self.catalog_box, self.database_box, self.log_box):
             box.setMinimumWidth(0)
-        self.model_q.setMinimumWidth(0)
+        self.model_q.setMinimumWidth(200)   # 3.5.0 private: readable search box; the filter row wraps
         self.model_task.setMinimumWidth(0)
         self.model_size.setMinimumWidth(0)
         scroll = QScrollArea()

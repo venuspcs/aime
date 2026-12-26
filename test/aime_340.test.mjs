@@ -45,7 +45,7 @@ assert.match(server, /SLT\.ASK_TARGET/)
 console.log('PASS server never falls back to the local network when a target is named or missing')
 
 const out = execFileSync('python3', ['scripts/check-version.py'], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' })
-assert.match(out, /version check ok: 3\.4\.0/)
+assert.match(out, /version check ok: 3\.5\.0/)
 const cs = fs.readFileSync(new URL('../windows/AIMELauncher.cs', import.meta.url), 'utf8')
 assert.match(cs, /@AIME_VERSION@/)
 const bw = fs.readFileSync(new URL('../windows/build-win.py', import.meta.url), 'utf8')

@@ -9,6 +9,11 @@
   <launchable type="desktop-id">io.github.venuspcs.AIME.desktop</launchable>
   <url type="homepage">https://github.com/venuspcs/aime</url>
   <releases>
+    <release version="3.5.0" date="2026-12-25">
+      <description>
+        <p>AIME 3.5.0: a Code page runs the open-source Grok Build coding agent on AIME's local models, offline and only inside the project folder you pick.</p>
+      </description>
+    </release>
     <release version="3.4.0" date="2026-12-25">
       <description>
         <p>AIME 3.4.0: a redesigned window with a sidebar, a light theme and a dark theme, clearer buttons, and readable text in both themes.</p>
