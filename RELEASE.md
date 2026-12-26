@@ -1,24 +1,24 @@
-# AIME 3.4.0
+# AIME 3.5.0
 
-AIME, the offline AI super-agent, for your own Linux and Windows computers, with Private Shared Memory: your saved facts, preferences and notes on all your computers, end-to-end encrypted, on any network. Chat, write and run code, search your files and ZIM libraries, make images, and link machines so they share the work, without sending your data to the cloud.
+AIME, the offline AI super-agent, for your own Linux and Windows computers. **AIME 3.5.0 now has Grok Build built in, completely offline, with no API key or subscription needed.** The Code page runs Grok Build, the open-source coding agent, on AIME's own local models, and it runs on Linux (x86_64 and ARM64). AIME opens at about 1430x988, and rows of controls wrap instead of overlapping on smaller windows.
 
 Free and open source.
 
 ## Downloads
 
-- [AIME 3.4.0 release](https://github.com/venuspcs/aime/releases/tag/v3.4.0)
-  - `AIME-3.4.0-x86_64.flatpak` (Intel/AMD)
-  - `AIME-3.4.0-aarch64.flatpak` (ARM64 / Raspberry Pi)
-  - `AIME-3.4.0-win-x64.msi` (Windows x64, recommended)
-  - `AIME-3.4.0-win-x64.zip` (Windows x64, no installer)
+- [AIME 3.5.0 release](https://github.com/venuspcs/aime/releases/tag/v3.5.0)
+  - `AIME-3.5.0-x86_64.flatpak` (Intel/AMD)
+  - `AIME-3.5.0-aarch64.flatpak` (ARM64 / Raspberry Pi)
+  - `AIME-3.5.0-win-x64.msi` (Windows x64, recommended)
+  - `AIME-3.5.0-win-x64.zip` (Windows x64, no installer)
   - `SHA256SUMS` / `SHA256SUMS.txt`
   - `SHA256SUMS.sig` (Ed25519 signature of the checksums, checked by AIME's updater)
 
 ```
-aceac4a18a7ad587c6273087d5639dd61e55cfaeb28b1400e113279b41c0f921  AIME-3.4.0-x86_64.flatpak
-93a75fb04b61585b6f1ba7629934112241a06971c9544b087d22572e906648a8  AIME-3.4.0-aarch64.flatpak
-660c80c247a5761bc84565fc16c63634a6956fab74192395867f443c6425092b  AIME-3.4.0-win-x64.msi
-1559088d96dc72d57f6e877a31cdbc532184bb817c17901fd7ecd7d7f71c4ad1  AIME-3.4.0-win-x64.zip
+3f484561c05ecabfb5530c101a86899c84105506f5f7dc2779b6def23cf34a3d  AIME-3.5.0-x86_64.flatpak
+88e8db64e74ecf7129db772c5b8af3ea2793e50df02461e4ef517a96944265b6  AIME-3.5.0-aarch64.flatpak
+732b375705aa0a06dbb707c7e3290bbdb68556218cfaf3fc63f9166e3cec2570  AIME-3.5.0-win-x64.msi
+bdc5186fed5d7e3ebe576138a6e6ce47d077dc7ee2e8f9c226df820427f04f78  AIME-3.5.0-win-x64.zip
 ```
 
 ## Install
@@ -26,29 +26,24 @@ aceac4a18a7ad587c6273087d5639dd61e55cfaeb28b1400e113279b41c0f921  AIME-3.4.0-x86
 ```bash
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 sha256sum -c --ignore-missing SHA256SUMS
-flatpak install --user AIME-3.4.0-x86_64.flatpak   # or AIME-3.4.0-aarch64.flatpak
+flatpak install --user AIME-3.5.0-x86_64.flatpak   # or AIME-3.5.0-aarch64.flatpak
 flatpak run io.github.venuspcs.AIME
 ```
 
-From 3.0.2, **About > Check for updates** finds this release. Coming from 3.0.0 or older, install 3.4.0 once with the commands above.
+From 3.0.2, **About > Check for updates** finds this release. Coming from 3.0.0 or older, install 3.5.0 once with the commands above.
 
 ## Windows (x64)
 
-Double-click `AIME-3.4.0-win-x64.msi` (per user, no administrator or UAC), or unzip `AIME-3.4.0-win-x64.zip` and run `Install-AIME.cmd`. Check the SHA-256 first with `certutil -hashfile AIME-3.4.0-win-x64.msi SHA256`. The files are not code-signed yet, so SmartScreen may warn. See [README.md](README.md#install-on-windows-x64).
+Windows users get AIME from the Microsoft Store: <https://apps.microsoft.com/detail/9P4RV4B939R8>. The Store installs and updates the app. The MSI and ZIP on the GitHub release are the same Windows x64 app for people who install from GitHub. Double-click `AIME-3.5.0-win-x64.msi` (per user, no administrator or UAC), or unzip `AIME-3.5.0-win-x64.zip` and run `Install-AIME.cmd`. Check the SHA-256 first with `certutil -hashfile AIME-3.5.0-win-x64.msi SHA256`. The files are not code-signed yet, so SmartScreen may warn. See [README.md](README.md#install-on-windows-x64).
 
-## New in 3.4.0
+The Code page's Grok Build agent runs on Linux (x86_64 and ARM64). It is not available on Windows in 3.5.0.
 
-- Redesigned window: a sidebar with Home and every page, a right info panel on Home, and a light theme and a dark theme built from the same color roles. The default follows the system light or dark setting, and Settings can pin AIME Dark or AIME Light.
-- One filled main button per view: Send on Home. New chat is an outline button in the sidebar.
-- With no active job, Status and Stop stay hidden, along with the job buttons that cannot start anything.
-- Icon buttons have names for screen readers, tooltips, and a visible focus ring.
-- Chat reading text stays near 60 characters per line. Code and job output stay wide.
-- The free builds show one line, "This is free for everyone, and you can read why here: Why It's Free!", and the bottom-right button reads "Why it's free".
-- Windows: AIME.exe takes its version from package.json and is compiled during the build, and a stale-version check stops the build if a file disagrees.
-- Windows: update checks use a bundled certificate list, so "Check now" works on a fresh Windows 11.
-- Updates from 3.3.0 install 3.4.0.
+## New in 3.5.0
 
-Everything from 3.3.0 stays: Private Shared Memory (off by default), the native Windows x64 app, the Library, offline maps, local images, bots, Team and linked computers.
+- **Grok Build built in:** the Code page runs Grok Build 1.0.45 (Apache 2.0) on AIME's own local models, completely offline, with no API key or subscription needed. It works only inside the project folder you pick, in a sandbox with no network, and shows streaming output, tool calls and file changes. The Code page runs on Linux (x86_64 and ARM64).
+- **Default window:** AIME opens at about 1430x988, and rows of controls wrap instead of overlapping on smaller windows.
+
+Everything from 3.4.0 stays: the redesigned sidebar and Home info panel, the light and dark themes, Private Shared Memory (off by default), the native Windows x64 app, the Library, offline maps, local images, bots, Team and linked computers.
 
 Full details: [CHANGELOG.md](CHANGELOG.md).
 

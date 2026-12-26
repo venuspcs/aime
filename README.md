@@ -4,9 +4,9 @@
 
 Built by a disabled Navy veteran. Free and open source.
 
-**Current version: AIME 3.5.0** (December 25, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
+**Current version: AIME 3.5.0** (December 26, 2026), as a Flatpak for Linux on Intel/AMD (x86_64) and ARM64 (aarch64, including Raspberry Pi), and as a native desktop app for Windows x64.
 
-[Download AIME 3.4.0](https://github.com/venuspcs/aime/releases/tag/v3.4.0) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Download AIME 3.5.0](https://github.com/venuspcs/aime/releases/tag/v3.5.0) · [AIME on veteranprepper.org](https://www.veteranprepper.org/p/aime-offline-ai-agent.html) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Screenshots
 
@@ -30,6 +30,8 @@ Paid AI services add up fast, and they stop working the moment the internet does
 
 ## What AIME can do
 
+**New in 3.5.0: AIME now has Grok Build built in, completely offline, with no API key or subscription needed.** The Code page runs Grok Build, the open-source coding agent, on AIME's own local models. Pick a project folder, pick a local model, and describe the change. Grok Build works only inside that project folder, in a sandbox with no network, and shows its output, tool calls and file changes as it works. The Code page runs on Linux (x86_64 and ARM64).
+
 ### Talk to her, type to her
 Ask a question in plain words and get an answer from a model running on your own computer. Turn voice on and say "Amy" or press the talk key, and she speaks her answers out loud. Chat can pick a model for you on Auto, or you can choose one yourself.
 
@@ -37,6 +39,9 @@ Ask a question in plain words and get an answer from a model running on your own
 You don't need to know model names. The Local AI page has a model database that searches the Ollama library and Hugging Face GGUF models, and can show only the models that fit this machine. Pick several, see the total size, and confirm once. No model comes bundled, so you choose what lives on your drive.
 
 The [AIME Test Suite](https://github.com/venuspcs/aime-test-suite) tools pack installs from **Local AI > Tools**.
+
+### Grok Build, built in (new in 3.5.0)
+Open **Code** in the sidebar. Grok Build 1.0.45 (Apache 2.0, from [xai-org/grok-build](https://github.com/xai-org/grok-build)) runs inside AIME and talks only to AIME on 127.0.0.1, so it never needs a cloud account, an API key or a subscription. Its license and third-party notices ship in `licenses/grok-build/`.
 
 ### A coding helper that stays in its lane
 Ask for an app or a script in chat and AIME starts a coding job that writes real files in your project folder. The coding agent runs in a sandbox with no network and no access to the rest of the computer. She checks her own work: a job isn't done until AIME has watched the program actually run. She can also rebuild an app or a website from a written spec, a file or a screenshot.
@@ -79,25 +84,20 @@ Any Linux computer with Flatpak can run AIME. Cyberdeck OS is not required. It t
    ```sh
    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
    ```
-2. Download the file for your CPU from the [AIME 3.3.0 release](https://github.com/venuspcs/aime/releases/tag/v3.3.0), plus `SHA256SUMS` (and `SHA256SUMS.sig` if you want to check the release signature), into the same folder:
-   - `AIME-3.3.0-x86_64.flatpak` for Intel and AMD PCs (about 312 MB)
-   - `AIME-3.3.0-aarch64.flatpak` for ARM64 and Raspberry Pi (about 300 MB)
+2. Download the file for your CPU from the [AIME 3.5.0 release](https://github.com/venuspcs/aime/releases/tag/v3.5.0), plus `SHA256SUMS` (and `SHA256SUMS.sig` if you want to check the release signature), into the same folder:
+   - `AIME-3.5.0-x86_64.flatpak` for Intel and AMD PCs (about 372 MB)
+   - `AIME-3.5.0-aarch64.flatpak` for ARM64 and Raspberry Pi (about 351 MB)
 3. Check the download (it should say `OK` next to your file):
    ```sh
    sha256sum -c --ignore-missing SHA256SUMS
    ```
 4. Install and start it:
    ```sh
-   flatpak install --user AIME-3.3.0-x86_64.flatpak     # or AIME-3.3.0-aarch64.flatpak
+   flatpak install --user AIME-3.5.0-x86_64.flatpak     # or AIME-3.5.0-aarch64.flatpak
    flatpak run io.github.venuspcs.AIME
    ```
 
-Checksums:
-
-```
-f3732920b61c1fb38848db2a7ddb7592f50efc07db357e9fc81f33d69aacec60  AIME-3.3.0-x86_64.flatpak
-3d08a939754eb9aac544df60e0e89f2638be65c68ffdad65597c97f3183b435c  AIME-3.3.0-aarch64.flatpak
-```
+Checksums: the SHA-256 of each file is listed in `SHA256SUMS` on the [AIME 3.5.0 release](https://github.com/venuspcs/aime/releases/tag/v3.5.0), and in [RELEASE.md](RELEASE.md).
 
 Upgrading from an older AIME keeps your chat, memory, jobs and settings. From 3.0.2 on, use **About > Check for updates**; on 3.0.0 or older, install 3.0.2 once with the steps above. Remove AIME with `flatpak uninstall --user io.github.venuspcs.AIME`.
 
@@ -105,27 +105,22 @@ Older versions: [all releases](https://github.com/venuspcs/aime/releases). AIME 
 
 ## Install on Windows (x64)
 
-AIME 3.3.0 is a native Windows desktop app: the same PyQt6 window as on Linux, with AIME's bundled Vulkan llama.cpp engine and support for Ollama. It runs on 64-bit Windows (Intel/AMD). It installs for your user only, needs no administrator rights and shows no UAC prompt.
+AIME 3.5.0 is a native Windows desktop app: the same PyQt6 window as on Linux, with AIME's bundled Vulkan llama.cpp engine and support for Ollama. It runs on 64-bit Windows (Intel/AMD). It installs for your user only, needs no administrator rights and shows no UAC prompt.
 
-1. Download from the [AIME 3.3.0 release](https://github.com/venuspcs/aime/releases/tag/v3.3.0), plus `SHA256SUMS.txt`:
-   - `AIME-3.3.0-win-x64.msi` (recommended, about 307 MB)
-   - `AIME-3.3.0-win-x64.zip` (about 291 MB), if you prefer not to use an installer
+1. Download from the [AIME 3.5.0 release](https://github.com/venuspcs/aime/releases/tag/v3.5.0), plus `SHA256SUMS.txt`:
+   - `AIME-3.5.0-win-x64.msi` (recommended, about 322 MB)
+   - `AIME-3.5.0-win-x64.zip` (about 305 MB), if you prefer not to use an installer
 2. Check the download in PowerShell (compare the result with `SHA256SUMS.txt`):
    ```powershell
-   Get-FileHash .\AIME-3.3.0-win-x64.msi -Algorithm SHA256
+   Get-FileHash .\AIME-3.5.0-win-x64.msi -Algorithm SHA256
    ```
-   or in Command Prompt: `certutil -hashfile AIME-3.3.0-win-x64.msi SHA256`
+   or in Command Prompt: `certutil -hashfile AIME-3.5.0-win-x64.msi SHA256`
 3. Install:
-   - **MSI (recommended):** double-click `AIME-3.3.0-win-x64.msi`. AIME goes to `%LOCALAPPDATA%\AIME`, with shortcuts on the Desktop and in the Start Menu, and an entry in **Settings > Apps > Installed apps**.
-   - **ZIP:** unzip `AIME-3.3.0-win-x64.zip` anywhere and double-click `Install-AIME.cmd` (no administrator needed).
+   - **MSI (recommended):** double-click `AIME-3.5.0-win-x64.msi`. AIME goes to `%LOCALAPPDATA%\AIME`, with shortcuts on the Desktop and in the Start Menu, and an entry in **Settings > Apps > Installed apps**.
+   - **ZIP:** unzip `AIME-3.5.0-win-x64.zip` anywhere and double-click `Install-AIME.cmd` (no administrator needed).
 4. Open **AIME** from the Desktop or Start Menu.
 
-Checksums:
-
-```
-bd3f1140da637bae92420ca65fc2c8023ef2078644c833cf409482bdd4b5eb3b  AIME-3.3.0-win-x64.msi
-e337c470e08e7c1e14fc3a00ffa9c69655e915549cd0a38293b8c383cf3041db  AIME-3.3.0-win-x64.zip
-```
+Checksums: the SHA-256 of each file is listed in `SHA256SUMS.txt` on the [AIME 3.5.0 release](https://github.com/venuspcs/aime/releases/tag/v3.5.0), and in [RELEASE.md](RELEASE.md).
 
 Good to know on Windows:
 
@@ -134,7 +129,7 @@ Good to know on Windows:
 - **Voice:** the local voice stack (speaking answers, speech input and the "hey jarvis" wake word) installs from inside the app, for your user only, after you agree.
 - **Peers:** linked computers pair over TCP 8766 / UDP 8767. If another machine cannot see this one, allow those ports for your Private network in Windows Firewall. Never open them to the internet.
 - **Private Shared Memory** works on Windows too, and is off by default.
-- **Not on Windows in 3.3.0:** agent (coding) jobs, the Ask Cyberdeck helper, and a few Linux-only Local AI tools (VoiceBox, YuE2, FreeVideo, Hermes).
+- **Not on Windows in 3.5.0:** agent (coding) jobs, the Code page's Grok Build agent, the Ask Cyberdeck helper, and a few Linux-only Local AI tools (VoiceBox, YuE2, FreeVideo, Hermes).
 - **Updates:** **About > Check for updates** can install a newer `-win-x64.msi` after checking its SHA-256.
 - **Uninstall:** **Settings > Apps > Installed apps > AIME > Uninstall**. Your settings, memory and projects are kept.
 

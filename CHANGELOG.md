@@ -7,6 +7,8 @@ This history is taken from the published GitHub releases, the AIME changelog and
 ## 3.5.0 (2026-12-26)
 
 - **Code page:** Grok Build, the open-source coding agent from xai-org/grok-build (Apache 2.0), runs inside AIME on AIME's own local models. It stays offline, works only inside the project folder you pick, and shows streaming output, tool calls and file changes. Stop ends a run.
+- **Grok Build built in:** AIME 3.5.0 now has Grok Build built in, completely offline, with no API key or subscription needed. The Code page runs on Linux (x86_64 and ARM64).
+- **Default window:** AIME opens at about 1430x988, and rows of controls wrap instead of overlapping on smaller windows.
 
 ## 3.4.0 (2026-12-25)
 

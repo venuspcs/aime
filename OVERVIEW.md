@@ -20,6 +20,8 @@ AIME (say "Amy") is the offline AI super-agent: free, offline AI for your own co
 
 | Version | Released | Summary |
 | --- | --- | --- |
+| 3.5.0 | Dec 26, 2026 | Grok Build built in on the Code page, completely offline, with no API key or subscription needed (Linux x86_64 and ARM64), plus the 1430x988 default window and layout fixes. |
+| 3.4.0 | Dec 25, 2026 | Redesigned window with a sidebar, a light theme and a dark theme, clearer buttons, and readable text in both themes. |
 | 3.3.0 | Dec 23, 2026 | Five-control agent security, HTTPS-to-HTTP downgrade protection, About tab on first run only, llama.cpp model list dropdown fix, offline libraries window restored. |
 | 3.2.3 | Dec 20, 2026 | Stall watchdog respects active thinking/read-only turns; unified MemAvailable/cgroup RAM check for route planner & 409 load guard; opt-in fallback with explicit actual-model labels. |
 | 3.2.2 | Dec 19, 2026 | Updates install into the copy of AIME that is actually installed and AIME restarts herself into the new version on Linux and Windows; About and the update check always show the real installed version |
