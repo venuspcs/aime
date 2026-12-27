@@ -1,5 +1,7 @@
 # AIME: the offline AI super-agent
 
+> **[💖 Help me keep this free - Sponsor Now →](https://github.com/sponsors/venuspcs)**
+
 **Meet AIME (say "Amy"), the offline AI super-agent.** She is free, private AI that lives on your own computer. Chat, write and run code, search your offline library, read maps, make pictures, and link your computers so they share the work, all with local models and no account, no subscription and no cloud.
 
 Built by a disabled Navy veteran. Free and open source.
